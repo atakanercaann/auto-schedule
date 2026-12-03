@@ -4555,13 +4555,49 @@ document.getElementById("btnCopyData").addEventListener("click", async ()=>{
   }
   closeMore();
 });
+// Hafta dosyası: sadece bu haftanın programını (isimlerle) yükler; ekip, kurallar, arşiv aynen kalır
+async function haftaDosyasi(f){
+  const prog = f.program || {};
+  const bul = ad => {
+    const k = String(ad||"").trim().toLocaleLowerCase("tr");
+    if(!k) return "";
+    const p = S.staff.find(x => (x.name||"").toLocaleLowerCase("tr") === k) ||
+              S.staff.find(x => (x.name||"").toLocaleLowerCase("tr").split(/\s+/)[0] === k);
+    return p ? p.id : null;
+  };
+  const yeni = {}, bilinmeyen = new Set();
+  DAYS.forEach(d=>{
+    const gun = prog[d.k] || {};
+    yeni[d.k] = {};
+    (S.req[d.k] || []).forEach(sid=>{ yeni[d.k][sid] = ""; });
+    Object.keys(gun).forEach(sid=>{
+      const id = bul(gun[sid]);
+      if(id === null){ bilinmeyen.add(gun[sid]); return; }
+      yeni[d.k][sid] = id;
+    });
+  });
+  if(bilinmeyen.size){
+    toast("Ekipte bulunamadı: " + [...bilinmeyen].join(", ") + " — önce Ekip sekmesinden ekle.");
+    return;
+  }
+  const tamam = await ask("Bu haftanın programı dosyadakiyle değiştirilecek" +
+    (f.hafta ? " (" + f.hafta + ")" : "") + ". Ekip, kurallar ve arşiv değişmez. Devam?");
+  if(!tamam) return;
+  pushUndo();
+  S.schedule = yeni;
+  if(f.hafta){ S.week = f.hafta; const w = document.getElementById("weekLabel"); if(w) w.value = f.hafta; }
+  renderAll(); save();
+  toast("Hafta programı yüklendi. Beğenmezsen Geri al.");
+}
 document.getElementById("btnLoad").addEventListener("click", ()=>document.getElementById("fileIn").click());
 document.getElementById("fileIn").addEventListener("change", e=>{
   const f = e.target.files[0]; if(!f) return;
+  e.target.value = "";   // aynı dosya tekrar seçilince de yüklensin
   const r = new FileReader();
   r.onload = () => {
     try{
       const yuklenen = JSON.parse(r.result);
+      if(yuklenen && yuklenen.tip === "hafta"){ haftaDosyasi(yuklenen); return; }
       if(!yuklenen || !Array.isArray(yuklenen.staff) || !yuklenen.shifts) throw new Error("biçim");
       S = yuklenen; applyDataFixes(); ensureAvail(); renderAll(); renderSetup();
       setLang(S.lang || "tr"); save();
