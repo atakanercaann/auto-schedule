@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Auto Schedule — Bready Mutfak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=Ultra&display=swap" rel="stylesheet">
 <style>
   :root{
     --ink:#14191A;          /* yapı ve metin */
@@ -211,6 +213,9 @@
   body.no-skills .ov,body.no-skills .skills,body.no-skills .skHead,body.no-skills #btnSkillPdf,
   body.no-skills .oneOn,body.no-skills div:has(> [data-f="train"]),
   body.no-skills label:has(> [data-f="hideReport"]){display:none!important}
+  body.skills-overall .skills,body.skills-overall .skHead,body.skills-overall #btnSkillPdf,
+  body.skills-overall .oneOn,body.skills-overall div:has(> [data-f="train"]),
+  body.skills-overall label:has(> [data-f="hideReport"]){display:none!important}
   body.no-ai .aiWrap{display:none!important}
   .acc{border:1px solid var(--edge);border-radius:10px;background:var(--panel);padding:14px 16px;margin-bottom:12px}
   .acc h5{margin:0 0 10px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -631,6 +636,106 @@
     nav.tabs,.aiWrap,.toast{display:none!important}
   }
   @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+  /* ================= Bready teması (Forecast ile aynı) =================
+     Renkler, fontlar ve yerleşim Bready Forecast'tan: krem zemin, kahve vurgu,
+     Bricolage Grotesque başlıklar, IBM Plex Sans metin, üstte yapışkan sekme çubuğu. */
+  :root{
+    --bg:#faf4ec; --surface:#ffffff; --soft:#f6e8da; --brand:#c98a62;
+    --accent:#94552f; --accent-ink:#ffffff;
+    --field:#faf4ec; --panel:#ffffff;
+    --ink:#1c1410; --ink-2:#6a5a4e;
+    --edge:#e7d9ca; --edge-2:#d9c3ad;
+    --alert:#b42318; --amber:#a85a06;
+    --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+    --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+    --sans:var(--body);
+    --rail-w:0px; --navh:56px;
+  }
+  body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px}
+  h1,h2,h3,h4,h5{font-family:var(--display);font-weight:600;letter-spacing:-.01em}
+  .wrap,body.rail-pinned .wrap{padding-left:0;max-width:1500px}
+  .shell{padding:0 20px 96px}
+
+  /* başlık: forecast gibi kart değil, düz şerit */
+  .rail{background:transparent;border:none;border-radius:0;padding:16px 0 10px;margin:0}
+  .rail,.rail.compact{position:static;padding:16px 0 10px}
+  .rail.compact .brand p{display:block}
+  .rail.compact .brand h1.mark{font-size:32px}
+  .slot.destek{background:var(--soft);border-left-color:var(--brand)}
+  .brand h1.mark{font:400 32px/1.1 "Ultra","Rockwell Extra Bold",serif;letter-spacing:.01em;color:var(--brand);
+    -webkit-text-stroke:1.3px #1c1410;paint-order:stroke fill;text-shadow:-3px 3px 0 #1c1410;padding:2px 0 4px 3px;margin:0}
+  .brand p{font-size:13px;color:var(--ink-2);margin-top:4px}
+  .brand p .verChip{background:var(--soft);color:var(--accent);font-weight:600}
+  .langSeg{border:1px solid var(--edge);border-radius:8px;padding:0;overflow:hidden;gap:0;background:var(--surface)}
+  .langSeg button{border-radius:0;padding:7px 12px;font:600 13px var(--body);color:var(--ink-2)}
+  .langSeg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+  .probe{background:var(--surface);border:1px solid var(--edge);border-radius:12px;padding:10px 14px}
+  .probe .fill{background:var(--accent)}
+  .cloudTag.ok{color:var(--accent)}
+  .cloudOut{border-color:var(--edge);font-family:var(--body)}
+
+  /* sekmeler: üstte yapışkan yatay çubuk */
+  nav.tabs,body:not(.touch) nav.tabs:hover,nav.tabs:focus-within,nav.tabs.pinned{
+    position:sticky;top:0;left:auto;bottom:auto;right:auto;width:auto;height:auto;z-index:40;
+    flex-direction:row;gap:4px;padding:6px 0;margin:0 0 14px;overflow-x:auto;
+    background:var(--bg);border-bottom:1px solid var(--edge);box-shadow:none;transform:none;
+    scrollbar-width:none;
+  }
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs::before,nav.tabs .pin{display:none!important}
+  nav.tabs button,nav.tabs button:hover{
+    flex:none;flex-direction:row;gap:0;font:600 15px var(--body);color:var(--ink-2);
+    padding:10px 14px;border-radius:8px;background:none;white-space:nowrap}
+  nav.tabs button svg{display:none}
+  nav.tabs button span,body:not(.touch) nav.tabs:hover button span,nav.tabs:focus-within button span,nav.tabs.pinned button span{opacity:1;transform:none}
+  nav.tabs button:hover{background:var(--soft);color:var(--ink)}
+  nav.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+  nav.tabs.hide{transform:none}
+
+  /* düğmeler */
+  button.act{font:600 14px var(--body);background:var(--accent);border-color:var(--accent);color:var(--accent-ink);
+    border-radius:8px;padding:8px 14px;min-height:38px}
+  button.act.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--edge)}
+  button.act.ghost:hover{background:var(--soft)}
+  .segView,.dayPills button{border-color:var(--edge)}
+  .segView button[aria-pressed="true"],.dayPills button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .moreMenu{border-color:var(--edge);border-radius:12px}
+  .moreMenu button:hover{background:var(--soft)}
+
+  /* kartlar */
+  .day,.kpi,.card,.acc,.hours > div{border-color:var(--edge);border-radius:12px}
+  .day > h3{background:var(--soft);border-bottom-color:var(--edge);font-family:var(--display)}
+  .day.rush > h3{background:#f1dcc6}
+  .day > h3 em{font-family:var(--body)}
+  .slot{border-top-color:var(--edge)}
+  .slot select,input,select,textarea{border-color:var(--edge);border-radius:8px;font-family:var(--body)}
+  .duty{background:var(--soft);border-left-color:var(--brand)}
+  .kpi .v{font-family:var(--display);font-weight:700}
+  .steps span.now::before{background:var(--accent)}
+  .steps span.done::before{background:var(--brand)}
+  .secTitle,.checks h4,.hours h4,.sub h4{font-family:var(--display)}
+  table th{color:var(--ink-2)}
+  .hint{color:var(--ink-2)}
+  .toast{background:var(--ink);color:var(--bg);border-radius:10px}
+  :focus-visible{outline-color:var(--accent)!important}
+
+  /* giriş ekranı */
+  #loginGate{background:var(--bg)}
+  #loginGate form{border-color:var(--edge);border-radius:12px}
+  #loginGate h2{font:400 26px/1.1 "Ultra",serif;color:var(--brand);-webkit-text-stroke:1px #1c1410;paint-order:stroke fill;text-shadow:-2px 2px 0 #1c1410}
+  #loginGate h2 b{font-weight:400}
+  #loginGate button{background:var(--accent)}
+  #loginGate input{border-color:var(--edge)}
+
+  @media (max-width:720px){
+    .shell{padding:0 12px 40px}
+    .brand h1.mark{font-size:24px;-webkit-text-stroke-width:1px;text-shadow:-2px 2px 0 #1c1410}
+    nav.tabs,nav.tabs:hover,nav.tabs.pinned{top:0;bottom:auto;padding:6px 0;border-top:none;flex-direction:row}
+    nav.tabs button{flex:none;font-size:14px;padding:9px 12px}
+    .viewRow{top:var(--navh);background:var(--bg)}
+    .aiWrap{bottom:16px}
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -640,7 +745,7 @@
 
   <header class="rail">
     <div class="brand">
-      <h1>Auto<span>Schedule</span></h1>
+      <h1 class="mark">BREADY SCHEDULE</h1>
       <p>Bready mutfak — haftalık program · <span id="verTag" class="verChip"></span>
         <span id="cloudTag" class="cloudTag" hidden></span>
         <button id="btnLogout" class="cloudOut" hidden title="Çıkış yap">Çıkış yap</button></p>
@@ -657,13 +762,6 @@
     </div>
   </header>
 
-  <div class="steps" id="steps">
-    <span data-step="avail">1 · Müsaitlik</span>
-    <span data-step="gen">2 · Program</span>
-    <span data-step="fix">3 · Kontroller</span>
-    <span data-step="push">4 · Push'a gir</span>
-  </div>
-
   <nav class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="home"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 4l7 5.5V16a1 1 0 0 1-1 1h-3.5v-4h-5v4H4a1 1 0 0 1-1-1z"/></svg><span>Ana sayfa</span></button>
     <button role="tab" aria-selected="false" data-tab="plan"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="1.5"/><path d="M3 8.5h14M7.5 4.5v-2M12.5 4.5v-2"/></svg><span>Program</span></button>
@@ -675,6 +773,13 @@
     <button role="tab" aria-selected="false" data-tab="access" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg><span>Erişim</span></button>
     <button class="pin" id="railPin" aria-pressed="false" title="Menüyü açık tut"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5h6M10 3.5v13M6 8l4-4 4 4"/></svg><span>Açık tut</span></button>
   </nav>
+  <div class="steps" id="steps">
+    <span data-step="avail">1 · Müsaitlik</span>
+    <span data-step="gen">2 · Program</span>
+    <span data-step="fix">3 · Kontroller</span>
+    <span data-step="push">4 · Push'a gir</span>
+  </div>
+
 
   <!-- ================= PLAN ================= -->
   <section class="panel" id="tab-home">
@@ -987,14 +1092,14 @@ const AREAS = [
   {k:"program", ad:"Haftalık program",                 min:"view"},
   {k:"avail",   ad:"Müsaitlik"},
   {k:"team",    ad:"Ekip bilgileri (isim, rol, limitler)"},
-  {k:"skills",  ad:"Beceri puanları, overall, 1:1 ve raporlar"},
+  {k:"skills",  ad:"Beceri puanları, overall, 1:1 ve raporlar", levels:["none","overall","view","edit"]},
   {k:"pay",     ad:"Ücretler ve labour cost"},
   {k:"rules",   ad:"Kurallar, şiftler ve ayarlar"},
   {k:"arch",    ad:"Arşiv"}
 ];
-const LEVEL_AD = {none:"Görmez", view:"Görür", edit:"Düzenler"};
+const LEVEL_AD = {none:"Görmez", overall:"Sadece overall", view:"Görür", edit:"Düzenler"};
 const ROLE_TEMPLATES = {
-  "Supervisor":    {program:"edit", avail:"edit", team:"view", skills:"none", pay:"none", rules:"view", arch:"view"},
+  "Supervisor":    {program:"edit", avail:"edit", team:"view", skills:"overall", pay:"none", rules:"view", arch:"view"},
   "Manager":       {program:"edit", avail:"edit", team:"edit", skills:"edit", pay:"view", rules:"edit", arch:"edit"},
   "Görüntüleyici": {program:"view", avail:"none", team:"none", skills:"none", pay:"none", rules:"none", arch:"none"}
 };
@@ -1004,11 +1109,14 @@ function can(area, need){
   const v = (ME.perms||{})[area] || "none";
   return need === "edit" ? v === "edit" : v !== "none";
 }
+// Detaylı beceri puanlarını ekranda görebilir mi (overall seviyesinde sadece overall görünür)
+function canSkillDetail(){ return ME.is_admin || ["view","edit"].includes((ME.perms||{}).skills); }
 function canGenerate(){ return can("program","edit") && can("skills","view") && can("avail","view"); }
 function applyPerms(){
   const b = document.body;
   b.classList.toggle("no-pay", !can("pay"));
   b.classList.toggle("no-skills", !can("skills"));
+  b.classList.toggle("skills-overall", can("skills") && !canSkillDetail());
   b.classList.toggle("no-ai", !ME.is_admin);
   const tabVis = {avail:can("avail"), team:can("team"), arch:can("arch"), rules:can("rules"), setup:can("rules"), access:!!ME.is_admin};
   Object.keys(tabVis).forEach(t=>{
@@ -1088,8 +1196,8 @@ const cloud = {
       const g = document.createElement("div");
       g.id = "loginGate";
       g.innerHTML = `<form autocomplete="on">
-        <h2>Auto<b>Schedule</b></h2>
-        <p>Bready mutfak programı — devam etmek için giriş yap.</p>
+        <h2>BREADY SCHEDULE</h2>
+        <p>Mutfak programı — devam etmek için giriş yap.</p>
         <input type="email" name="email" placeholder="E-posta" autocomplete="username" required>
         <input type="password" name="password" placeholder="Şifre" autocomplete="current-password" required>
         <button type="submit">Giriş yap</button>
@@ -1118,7 +1226,7 @@ const cloud = {
     catch(e){
       if(/erişim|42501|permission/i.test((e && (e.message || e.code)) || "")){
         await this.sb.auth.signOut();
-        document.body.innerHTML = `<div id="loginGate"><form><h2>Auto<b>Schedule</b></h2>
+        document.body.innerHTML = `<div id="loginGate"><form><h2>BREADY SCHEDULE</h2>
           <p>Bu e-postanın uygulamaya erişimi yok. Yöneticinden seni Erişim sayfasına eklemesini iste.</p>
           <button type="button" onclick="location.reload()">Başka hesapla gir</button></form></div>`;
         return new Promise(()=>{});
@@ -1162,6 +1270,8 @@ const cloud = {
     if(!this.on || this.busy) return;
     this.busy = true; this.pending = false;
     try{
+      // Admin kaydederken herkesin overall'ı veriye yazılır: "Sadece overall" görenler bunu kullanır
+      if(ME.is_admin) (S.staff||[]).forEach(p=>{ p.ovr = Math.round(overall(p) * 100) / 100; });
       const {data, error} = await this.sb.rpc("state_save", {p_data: S});
       if(error) throw error;
       this.rev = data || new Date().toISOString();
@@ -1197,7 +1307,7 @@ function accForm(e, yeni){
     <div><label>İsim</label><input type="text" data-a="name" value="${(e && e.name) || ""}" placeholder="Arina"></div>
     <div><label>Rol (hazır şablon)</label><select data-a="role">${sablon}</select></div>
     ${AREAS.map(a=>`<div><label>${a.ad}</label><select data-p="${a.k}">
-      ${["none","view","edit"].filter(l=>!(a.min==="view" && l==="none")).map(l=>
+      ${(a.levels || ["none","view","edit"]).filter(l=>!(a.min==="view" && l==="none")).map(l=>
         `<option value="${l}" ${perms[a.k]===l?"selected":""}>${LEVEL_AD[l]}</option>`).join("")}</select></div>`).join("")}
   </div>`;
 }
@@ -1311,6 +1421,8 @@ const STATION_SKILLS = SKILLS.filter(x=>!x.soft && x.k !== "dish");
 const SOFT_SKILLS    = SKILLS.filter(x=>x.soft);
 // Puan: istasyonlarda girilmemişse 1; çalışma tarzında girilmemişse null (puanlanmadı)
 function skv(p, k){
+  if(!canSkillDetail() && p && p.ovr != null)   // sadece overall görülüyor: istasyonlar overall kabul edilir
+    return SOFT_SKILLS.some(x=>x.k === k) ? null : Math.max(1, Math.min(5, Math.round(Number(p.ovr))));
   const v = Number((p.skills||{})[k]);
   if(v >= 1) return v;
   return SOFT_SKILLS.some(x=>x.k === k) ? null : 1;
@@ -1454,10 +1566,11 @@ function chipClass(sh, dayKey){
   return sh.station;
 }
 function skillFor(p, sh, dayKey){
+  if(!canSkillDetail() && p.ovr != null) return Math.max(1, Math.min(5, Math.round(Number(p.ovr))));
   if((sh.role||"cook") === "dish") return (p.skills && p.skills.dish != null) ? p.skills.dish : 3;
-  if(sh.station==="sau" && isWeekend(dayKey)) return Math.max(p.skills.cold, p.skills.sand); // support/prep
-  if(sh.kind==="close") return Math.round((p.skills.close*2 + p.skills[sh.station])/3);
-  return p.skills[sh.station];
+  if(sh.station==="sau" && isWeekend(dayKey)) return Math.max(skv(p,"cold"), skv(p,"sand")); // support/prep
+  if(sh.kind==="close") return Math.round((skv(p,"close")*2 + skv(p,sh.station))/3);
+  return skv(p, sh.station);
 }
 
 /* ============================================================
@@ -1573,6 +1686,7 @@ function skillAvg(p, list){
 }
 function overall(p){
   if(!p) return 0;
+  if(!canSkillDetail() && p.ovr != null) return Number(p.ovr);
   if((p.type||"cook") === "dish") return Number((p.skills||{}).dish) || 1;
   const ist = skillAvg(p, STATION_SKILLS);
   const tarz = skillAvg(p, SOFT_SKILLS);
@@ -2675,7 +2789,7 @@ function blockReason(p, d, sh, ctx){
     }
     if(p.closeDays && !p.closeDays.includes(d.k) && !ctx.lastResort) return "o gün kapanış almıyor";
     if(!ctx.lastResort && ctx.closes[p.id] >= (ctx.quotas ? (ctx.quotas[p.id]||0) : p.maxCloses)) return "kapanış kotası dolu";
-    if(role === "cook" && p.skills.close < 2) return "kapanış bilmiyor";
+    if(role === "cook" && skv(p,"close") < 2) return "kapanış bilmiyor";
     // Takvimi dar olan (hedef gün sayısı = müsait gün sayısı) biri için,
     // ertesi günü yakan kapanış hedefi imkânsız kılar — o kapanışı verme.
     if(p.closeThenOff && !ctx.lastResort && ctx.fullTargets && ctx.fullTargets[p.id] !== undefined){
@@ -2704,10 +2818,10 @@ function blockReason(p, d, sh, ctx){
     }
   }
   if(role === "cook" && sh.kind === "open" && isWeekend(d.k) && sh.station !== "sand"){
-    if(Math.max(p.skills.cold, p.skills.hot) < 4) return "hafta sonu açılışı için yeterli değil";
+    if(Math.max(skv(p,"cold"), skv(p,"hot")) < 4) return "hafta sonu açılışı için yeterli değil";
   }
   if(role === "cook" && isWeekend(d.k) && sh.station !== "sand" && sh.kind !== "close" &&
-     p.needsMentor && p.skills.close < 3 && p.skills.cold < 3) return "hafta sonu servisine hazır değil";
+     p.needsMentor && skv(p,"close") < 3 && skv(p,"cold") < 3) return "hafta sonu servisine hazır değil";
   return null;
 }
 function eligible(p, d, sh, ctx){ return blockReason(p, d, sh, ctx) === null; }
@@ -2734,7 +2848,7 @@ function score(p, d, sh, ctx){
 
   // KALICI KURAL: kapanış eğitimi — Nur ve Jackson kapanışta öncelikli
   const disGrup = !(S.closeGroup||[]).includes(p.id) && p.paid && (p.type||"cook") === "cook" && p.id !== "atakan";
-  if(sh.kind === "close" && disGrup && p.skills.close >= 2) s += 18;
+  if(sh.kind === "close" && disGrup && skv(p,"close") >= 2) s += 18;
   // ama günleri boş kalmasın: hafta içi diğer şiftlerde de öncelik
   if(!isWeekend(d.k) && disGrup && sh.kind !== "close") s += 8;
 

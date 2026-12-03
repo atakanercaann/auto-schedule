@@ -6,6 +6,9 @@
 -- beceri puanları, müsaitlik, arşiv) daha sunucudayken veriden çıkarır; state_save,
 -- kişinin sadece düzenleme yetkisi olan bölümlerini kaydeder, gerisini korur.
 -- Bölümler ve seviyeler: none (görmez) · view (görür) · edit (düzenler)
+-- Beceri puanlarında ayrıca 'overall': kişiye sadece her çalışanın overall puanı (ovr)
+-- gönderilir; istasyon ve çalışma tarzı detayları sunucuda kalır. Program motoru o kişide
+-- overall puanıyla çalışır. ovr'yi admin'in uygulaması her kayıtta günceller.
 --   program  haftalık program          avail   müsaitlik
 --   team     ekip bilgileri            skills  beceri puanları ve overall
 --   pay      ücretler ve labour cost   rules   kurallar, şiftler, ayarlar
@@ -44,7 +47,8 @@ begin
     if e.is_admin then v := 'edit';
     else
       v := coalesce(e.perms ->> a, 'none');
-      if v not in ('none','view','edit') then v := 'none'; end if;
+      if v not in ('none','overall','view','edit') then v := 'none'; end if;
+      if v = 'overall' and a <> 'skills' then v := 'view'; end if;
       if a = 'program' and v = 'none' then v := 'view'; end if;
     end if;
     r := r || jsonb_build_object(a, v);
@@ -63,10 +67,11 @@ begin
   end if;
   if p ->> 'avail' = 'none' then d := d - 'avail' - 'availTime' - 'availEnd'; end if;
   if p ->> 'arch'  = 'none' then d := d - 'history'; end if;
-  if (p ->> 'pay' = 'none' or p ->> 'skills' = 'none') and jsonb_typeof(d -> 'staff') = 'array' then
+  if (p ->> 'pay' = 'none' or p ->> 'skills' in ('none','overall')) and jsonb_typeof(d -> 'staff') = 'array' then
     for s in select x from jsonb_array_elements(d -> 'staff') as t(x) loop
       if p ->> 'pay'    = 'none' then s := s - 'wage' - 'salary'; end if;
-      if p ->> 'skills' = 'none' then s := s - 'skills' - 'train'; end if;
+      if p ->> 'skills' = 'none'    then s := s - 'skills' - 'train' - 'ovr'; end if;
+      if p ->> 'skills' = 'overall' then s := s - 'skills' - 'train'; end if;   -- overall puanı (ovr) kalır
       staff := staff || jsonb_build_array(s);
     end loop;
     d := jsonb_set(d, '{staff}', staff);
@@ -142,7 +147,7 @@ begin
           s := (s - 'wage' - 'salary') || coalesce(jsonb_strip_nulls(jsonb_build_object('wage', o -> 'wage', 'salary', o -> 'salary')), '{}'::jsonb);
         end if;
         if p ->> 'skills' <> 'edit' then
-          s := (s - 'skills' - 'train') || coalesce(jsonb_strip_nulls(jsonb_build_object('skills', o -> 'skills', 'train', o -> 'train')), '{}'::jsonb);
+          s := (s - 'skills' - 'train' - 'ovr') || coalesce(jsonb_strip_nulls(jsonb_build_object('skills', o -> 'skills', 'train', o -> 'train', 'ovr', o -> 'ovr')), '{}'::jsonb);
         end if;
         staff := staff || jsonb_build_array(s);
       end loop;
@@ -154,7 +159,7 @@ begin
             o := o || jsonb_strip_nulls(jsonb_build_object('wage', s -> 'wage', 'salary', s -> 'salary'));
           end if;
           if p ->> 'skills' = 'edit' then
-            o := o || jsonb_strip_nulls(jsonb_build_object('skills', s -> 'skills', 'train', s -> 'train'));
+            o := o || jsonb_strip_nulls(jsonb_build_object('skills', s -> 'skills', 'train', s -> 'train', 'ovr', s -> 'ovr'));
           end if;
         end if;
         staff := staff || jsonb_build_array(o);
