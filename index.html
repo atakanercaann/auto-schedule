@@ -4625,11 +4625,12 @@ document.getElementById("fileIn").addEventListener("change", e=>{
   const f = e.target.files[0]; if(!f) return;
   e.target.value = "";   // aynı dosya tekrar seçilince de yüklensin
   const r = new FileReader();
-  r.onload = () => {
+  r.onload = async () => {
     try{
       const yuklenen = JSON.parse(r.result);
       if(yuklenen && yuklenen.tip === "hafta"){ haftaDosyasi(yuklenen); return; }
       if(!yuklenen || !Array.isArray(yuklenen.staff) || !yuklenen.shifts) throw new Error("biçim");
+      if(S.staff.length && !await ask(`Uygulamadaki veri dosyadakiyle değiştirilecek: ${yuklenen.staff.length} kişi, ${(yuklenen.history||[]).length} arşiv haftası${yuklenen.week ? ", hafta: " + yuklenen.week : ""}. Devam?`)) return;
       S = yuklenen; applyDataFixes(); ensureAvail(); renderAll(); renderSetup();
       setLang(S.lang || "tr"); save();
       toast("Yedek yüklendi.");
