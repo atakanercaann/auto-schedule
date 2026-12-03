@@ -184,8 +184,10 @@
   .slot .time{font-size:12.5px;font-weight:620;color:var(--ink);white-space:nowrap}
   .cloudTag{font-size:11px;font-weight:600;color:var(--ink-2);margin-left:6px;white-space:nowrap}
   .cloudTag.ok{color:#1F6B41} .cloudTag.err{color:var(--alert)}
-  .cloudOut{border:none;background:none;color:var(--ink-2);font:inherit;font-size:11px;
-    text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
+  .cloudOut{border:1px solid var(--edge-2);background:var(--panel);color:var(--ink);font:inherit;
+    font-size:12px;font-weight:600;border-radius:99px;padding:5px 12px;margin-left:8px;cursor:pointer;
+    min-height:30px;touch-action:manipulation;white-space:nowrap}
+  .cloudOut:hover{border-color:var(--alert);color:var(--alert)}
   #loginGate{position:fixed;inset:0;z-index:9999;background:var(--bg,#F4F5F1);display:flex;
     align-items:center;justify-content:center;padding:16px}
   #loginGate form{background:var(--panel,#fff);border:1px solid var(--edge,#ddd);border-radius:12px;
@@ -620,7 +622,7 @@
       <h1>Auto<span>Schedule</span></h1>
       <p>Bready mutfak — haftalık program · <span id="verTag" class="verChip"></span>
         <span id="cloudTag" class="cloudTag" hidden></span>
-        <button id="btnLogout" class="cloudOut" hidden>Çıkış</button></p>
+        <button id="btnLogout" class="cloudOut" hidden title="Çıkış yap">Çıkış yap</button></p>
     </div>
     <div class="langSeg" id="langSeg" role="group" aria-label="Dil / Language">
       <button data-lang="tr" aria-pressed="true">TR</button>
@@ -955,7 +957,17 @@ const cloud = {
     this.email = (data && data.session && data.session.user && data.session.user.email) || "";
     this.on = true;
     const out = document.getElementById("btnLogout");
-    if(out){ out.hidden = false; out.onclick = async ()=>{ await this.sb.auth.signOut(); location.reload(); }; }
+    if(out){
+      out.hidden = false;
+      if(this.email) out.title = this.email + " — çıkış yap";
+      out.onclick = async ()=>{
+        if(this.pending){ clearTimeout(this.timer); await this.push(); }   // bekleyen kayıt önce gitsin
+        await this.sb.auth.signOut();
+        try{ window.localStorage.removeItem(SYNC_KEY); }catch(e){}
+        location.reload();
+      };
+    }
+    this.tag("☁ bağlı", "ok");
     // Başka cihazdaki değişiklikleri al: sekmeye dönünce ve dakikada bir
     document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) this.pull(); });
     setInterval(()=>{ if(!document.hidden) this.pull(); }, 60000);
@@ -5407,6 +5419,7 @@ const I18N_EXACT = {
 "İştah":["Drive & eagerness"],
 "Çalışma tarzı":["Work habits"],
 "Çalışma tarzı payı (%)":["Work-habits share (%)"],
+"Çıkış yap":["Log out"],
 "— puanlanmadı":["— not rated"],
 // --- kurallar ---
 "Yeni kural ekle":["Add a new rule"],
