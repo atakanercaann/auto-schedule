@@ -731,6 +731,7 @@
           <button id="btnSave">Yedek dosyası indir</button>
           <button id="btnCopyData">Verileri panoya kopyala</button>
           <button id="btnLoad">Yedekten yükle</button>
+          <button id="btnPaste">Yapıştırarak yükle</button>
           <button id="btnClear" class="dang">Programı temizle</button>
         </div>
       </div>
@@ -885,6 +886,17 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="askWrap" id="pasteWrap" hidden>
+  <div class="askBox" role="dialog" aria-modal="true" aria-labelledby="pasteTitle" style="max-width:520px">
+    <p id="pasteTitle" style="margin:0 0 8px"><b>Veriyi yapıştır</b><br>
+      <span style="font-size:13px;color:var(--ink-2)">Eski uygulamada Daha fazla → <b>Verileri panoya kopyala</b>'ya bas, sonra buraya yapıştır (Ctrl+V).</span></p>
+    <textarea id="pasteBox" rows="8" style="width:100%;font:12px/1.35 ui-monospace,monospace;padding:8px;border:1px solid var(--edge-2);border-radius:8px;resize:vertical" placeholder='{"staff":[...'></textarea>
+    <div class="askBtns">
+      <button class="act ghost" id="pasteNo">Vazgeç</button>
+      <button class="act" id="pasteYes">Yükle</button>
+    </div>
+  </div>
+</div>
 <div class="askWrap" id="askWrap" hidden>
   <div class="askBox" role="dialog" aria-modal="true" aria-labelledby="askMsg">
     <p id="askMsg" style="white-space:pre-line"></p>
@@ -4589,6 +4601,25 @@ async function haftaDosyasi(f){
   renderAll(); save();
   toast("Hafta programı yüklendi. Beğenmezsen Geri al.");
 }
+document.getElementById("btnPaste").addEventListener("click", ()=>{
+  closeMore();
+  const w = document.getElementById("pasteWrap"), t = document.getElementById("pasteBox");
+  t.value = ""; w.hidden = false; setTimeout(()=>t.focus(), 50);
+});
+document.getElementById("pasteNo").addEventListener("click", ()=>{ document.getElementById("pasteWrap").hidden = true; });
+document.getElementById("pasteYes").addEventListener("click", async ()=>{
+  const w = document.getElementById("pasteWrap"), metin = document.getElementById("pasteBox").value.trim();
+  let v;
+  try{ v = JSON.parse(metin); }catch(e){ toast("Yapıştırılan metin okunamadı — tamamını kopyaladığından emin ol."); return; }
+  if(v && v.tip === "hafta"){ w.hidden = true; haftaDosyasi(v); return; }
+  if(!v || !Array.isArray(v.staff) || !v.shifts){ toast("Bu bir Auto Schedule verisi değil."); return; }
+  w.hidden = true;
+  if(!await ask(`Uygulamadaki veri yapıştırdığınla değiştirilecek: ${v.staff.length} kişi, ${(v.history||[]).length} arşiv haftası${v.week ? ", hafta: " + v.week : ""}. Devam?`)) return;
+  S = v; applyDataFixes(); ensureAvail(); renderAll(); renderSetup(); renderHome(); renderRules();
+  document.getElementById("weekLabel").value = S.week || "";
+  setLang(S.lang || "tr"); save();
+  toast("Veriler yüklendi ve buluta kaydediliyor.");
+});
 document.getElementById("btnLoad").addEventListener("click", ()=>document.getElementById("fileIn").click());
 document.getElementById("fileIn").addEventListener("change", e=>{
   const f = e.target.files[0]; if(!f) return;
@@ -5456,6 +5487,8 @@ const I18N_EXACT = {
 "Çalışma tarzı":["Work habits"],
 "Çalışma tarzı payı (%)":["Work-habits share (%)"],
 "Çıkış yap":["Log out"],
+"Yapıştırarak yükle":["Load by pasting"],
+"Yükle":["Load"],
 "— puanlanmadı":["— not rated"],
 // --- kurallar ---
 "Yeni kural ekle":["Add a new rule"],
