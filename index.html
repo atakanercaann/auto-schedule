@@ -182,6 +182,20 @@
   .slot:first-of-type{border-top:none}
   .slot .meta{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px}
   .slot .time{font-size:12.5px;font-weight:620;color:var(--ink);white-space:nowrap}
+  .cloudTag{font-size:11px;font-weight:600;color:var(--ink-2);margin-left:6px;white-space:nowrap}
+  .cloudTag.ok{color:#1F6B41} .cloudTag.err{color:var(--alert)}
+  .cloudOut{border:none;background:none;color:var(--ink-2);font:inherit;font-size:11px;
+    text-decoration:underline;cursor:pointer;padding:0 0 0 6px}
+  #loginGate{position:fixed;inset:0;z-index:9999;background:var(--bg,#F4F5F1);display:flex;
+    align-items:center;justify-content:center;padding:16px}
+  #loginGate form{background:var(--panel,#fff);border:1px solid var(--edge,#ddd);border-radius:12px;
+    padding:24px;width:100%;max-width:360px;display:grid;gap:10px}
+  #loginGate h2{margin:0 0 4px;font-size:20px}
+  #loginGate p{margin:0;font-size:13px;color:var(--ink-2)}
+  #loginGate input{font:inherit;font-size:15px;padding:10px;border:1px solid var(--edge-2,#ccc);border-radius:8px}
+  #loginGate button{font:inherit;font-size:15px;font-weight:600;padding:11px;border:none;border-radius:8px;
+    background:var(--ink,#222);color:#fff;cursor:pointer}
+  #loginGate .err{color:var(--alert,#b00);font-size:13px;min-height:16px}
   .slot .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .chip{font-size:11px;font-weight:520;padding:2px 8px;border-radius:99px;color:#fff}
   .chip.cold{background:var(--cold)} .chip.hot{background:var(--hot)}
@@ -595,6 +609,7 @@
   }
   @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -603,7 +618,9 @@
   <header class="rail">
     <div class="brand">
       <h1>Auto<span>Schedule</span></h1>
-      <p>Bready mutfak — haftalık program · <span id="verTag" class="verChip"></span></p>
+      <p>Bready mutfak — haftalık program · <span id="verTag" class="verChip"></span>
+        <span id="cloudTag" class="cloudTag" hidden></span>
+        <button id="btnLogout" class="cloudOut" hidden>Çıkış</button></p>
     </div>
     <div class="langSeg" id="langSeg" role="group" aria-label="Dil / Language">
       <button data-lang="tr" aria-pressed="true">TR</button>
@@ -868,7 +885,7 @@
 <div class="toast" id="toast"></div>
 <div class="askWrap" id="askWrap" hidden>
   <div class="askBox" role="dialog" aria-modal="true" aria-labelledby="askMsg">
-    <p id="askMsg"></p>
+    <p id="askMsg" style="white-space:pre-line"></p>
     <div class="askBtns">
       <button class="act ghost" id="askNo">Vazgeç</button>
       <button class="act" id="askYes">Devam</button>
@@ -912,6 +929,139 @@ const store = {
   }
 };
 const KEY = "autoschedule:v1";
+
+/* ============================================================
+   Bulut (Supabase). Adres ve anahtar boşsa uygulama eskisi gibi
+   sadece bu cihazda çalışır. Anon anahtar herkese açık olabilir:
+   veriye erişimi veritabanındaki kurallar (RLS) ve giriş korur.
+   ============================================================ */
+const SB_URL = "";
+const SB_KEY = "";
+const SYNC_KEY = "autoschedule:synced";   // bu cihaz bulutla en az bir kez eşleşti mi
+const cloud = {
+  sb: null, on: false, rev: null, timer: null, pending: false, busy: false, email: "",
+  tag(txt, cls){
+    const el = document.getElementById("cloudTag"); if(!el) return;
+    el.hidden = false; el.textContent = txt; el.className = "cloudTag" + (cls ? " " + cls : "");
+  },
+  async init(){
+    if(!SB_URL || !SB_KEY) return false;
+    if(!window.supabase){ this.tag("☁ bağlanamadı — bu cihazda kaydediliyor", "err"); return false; }
+    this.sb = window.supabase.createClient(SB_URL, SB_KEY,
+      {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
+    let {data} = await this.sb.auth.getSession();
+    if(!data || !data.session) await this.login();
+    ({data} = await this.sb.auth.getSession());
+    this.email = (data && data.session && data.session.user && data.session.user.email) || "";
+    this.on = true;
+    const out = document.getElementById("btnLogout");
+    if(out){ out.hidden = false; out.onclick = async ()=>{ await this.sb.auth.signOut(); location.reload(); }; }
+    // Başka cihazdaki değişiklikleri al: sekmeye dönünce ve dakikada bir
+    document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) this.pull(); });
+    setInterval(()=>{ if(!document.hidden) this.pull(); }, 60000);
+    return true;
+  },
+  login(){
+    return new Promise(resolve=>{
+      const g = document.createElement("div");
+      g.id = "loginGate";
+      g.innerHTML = `<form autocomplete="on">
+        <h2>Auto<b>Schedule</b></h2>
+        <p>Bready mutfak programı — devam etmek için giriş yap.</p>
+        <input type="email" name="email" placeholder="E-posta" autocomplete="username" required>
+        <input type="password" name="password" placeholder="Şifre" autocomplete="current-password" required>
+        <button type="submit">Giriş yap</button>
+        <div class="err" aria-live="polite"></div></form>`;
+      document.body.appendChild(g);
+      const f = g.querySelector("form"), err = g.querySelector(".err");
+      f.addEventListener("submit", async e=>{
+        e.preventDefault(); err.textContent = "";
+        const {error} = await this.sb.auth.signInWithPassword(
+          {email: f.email.value.trim(), password: f.password.value});
+        if(error){ err.textContent = "Giriş olmadı: e-posta veya şifre yanlış."; return; }
+        g.remove(); resolve();
+      });
+    });
+  },
+  async fetch(){
+    const {data, error} = await this.sb.from("app_state").select("data, updated_at").eq("id", "main").maybeSingle();
+    if(error) throw error;
+    return data;   // null: bulut boş
+  },
+  // Açılışta hangi veri kullanılacak? Bulut > bu cihaz; ilk eşleşmede çakışırsa sorulur.
+  async loadInitial(local){
+    let row = null;
+    try{ row = await this.fetch(); }
+    catch(e){ this.on = false; this.tag("☁ bağlanamadı — bu cihazda kaydediliyor", "err"); return local; }
+    let synced = false;
+    try{ synced = !!window.localStorage.getItem(SYNC_KEY); }catch(e){}
+    const localDolu = local && Array.isArray(local.staff) && local.staff.length;
+    if(!row){
+      // Bulut boş: bu cihazda veri varsa o yüklenir
+      if(localDolu){ this.rev = null; this.pending = true; setTimeout(()=>this.push(), 0); }
+      return local;
+    }
+    this.rev = row.updated_at;
+    if(localDolu && !synced && JSON.stringify(local) !== JSON.stringify(row.data)){
+      const yes = document.getElementById("askYes"), no = document.getElementById("askNo");
+      const eskiY = yes && yes.textContent, eskiN = no && no.textContent;
+      if(yes) yes.textContent = "Bu cihazdakini";
+      if(no)  no.textContent  = "Buluttakini";
+      const buCihaz = await ask(
+        "Bu cihazda bulutla eşleşmemiş veri var. Hangisini kullanalım? (Seçilmeyen silinir.)\n\n" +
+        "Bulut: son kayıt " + new Date(row.updated_at).toLocaleString("tr-TR") +
+        (row.data && row.data.week ? " · " + row.data.week : "") + "\n" +
+        "Bu cihaz: " + (local.week || "hafta etiketi yok"));
+      if(yes) yes.textContent = eskiY;
+      if(no)  no.textContent  = eskiN;
+      if(buCihaz){ this.pending = true; setTimeout(()=>this.push(), 0); return local; }
+    }
+    try{ window.localStorage.setItem(SYNC_KEY, "1"); }catch(e){}
+    this.tag("☁ kaydedildi", "ok");
+    return row.data;
+  },
+  schedule(){
+    if(!this.on) return;
+    this.pending = true; this.tag("☁ kaydediliyor…");
+    clearTimeout(this.timer);
+    this.timer = setTimeout(()=>this.push(), 1200);
+  },
+  async push(){
+    if(!this.on || this.busy) return;
+    this.busy = true; this.pending = false;
+    try{
+      const now = new Date().toISOString();
+      const {error} = await this.sb.from("app_state")
+        .upsert({id:"main", data:S, updated_at:now, updated_by:this.email});
+      if(error) throw error;
+      this.rev = now;
+      try{ window.localStorage.setItem(SYNC_KEY, "1"); }catch(e){}
+      this.tag("☁ kaydedildi", "ok");
+    }catch(e){
+      this.pending = true;
+      this.tag("☁ kaydedilemedi — tekrar denenecek", "err");
+      clearTimeout(this.timer); this.timer = setTimeout(()=>this.push(), 15000);
+    }finally{ this.busy = false; if(this.pending && !this.timer) this.schedule(); }
+  },
+  // Başka cihazda daha yeni kayıt varsa al (bu cihazda kaydedilmemiş değişiklik yoksa)
+  async pull(){
+    if(!this.on || this.pending || this.busy) return;
+    let row; try{ row = await this.fetch(); }catch(e){ return; }
+    if(!row || !row.updated_at || row.updated_at === this.rev) return;
+    if(this.rev && new Date(row.updated_at) <= new Date(this.rev)) return;
+    this.rev = row.updated_at;
+    S = row.data;
+    try{ window.localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+    afterExternalLoad();
+    toast("Başka cihazdaki değişiklikler yüklendi.");
+  }
+};
+// Dışarıdan veri gelince (bulut) ekranı yeniden kur
+function afterExternalLoad(){
+  applyDataFixes(); ensureAvail();
+  document.getElementById("weekLabel").value = S.week || "";
+  renderAll(); renderSetup(); renderHome(); renderRules();
+}
 // Kural sürümü. Artırıldığında kayıtlı verideki ESKİ kurallar ve personel
 // işaretleri yenisiyle değiştirilir; müsaitlik, satış ve geçmiş korunur.
 const RULES_VERSION = 66;
@@ -965,36 +1115,11 @@ function defaultState(){
     kitchen: {open:"06:00", close:"21:00"},
     dish: {open:"07:00", close:"23:00"},
     rotation: "",               // 32 saat rotasyonu kapalı (40 saat kuralı geçerli)
-    directives: [
-      {id:"d_close_nj", type:"closePriority", active:true,
-       staff:["jackson"],
-       text:"Kapanışlar öncelikle Jackson'a"},
-      {id:"d_close_cap_core", type:"closeCap", active:true, count:2,
-       staff:["kingsley","arina"],
-       text:"Çekirdek ekip en fazla 2 kapanış — yoğunlukta serviste olmalılar"},
+    directives: [   // genel kurallar; kişiye özel kurallar uygulama içinden eklenir ve bulutta durur
       {id:"d_no_clopen", type:"noClopen", active:true,
        text:"Kapanış yapan ertesi gün sabah şifti almaz"},
       {id:"d_mixed_close", type:"mixedClose", active:true,
        prefer:true, text:"Kapanış çifti mümkünse bir kadın bir erkek olsun — kapanabilecek kadın yoksa iki erkek olabilir"},
-      {id:"d_atakan_yedek", type:"backup", active:true, staff:"atakan",
-       text:"Boşluk kalırsa Atakan yedek olarak açılış veya Saucier/Prep'e girer (kapanış yok)"},
-      {id:"d_atakan_destek", type:"support", active:true,
-       staff:"atakan", count:3, start:"09:00", hours:8,
-       text:"Atakan line'a girmez — seçtiği 3 günde 09:00'dan itibaren destek / yönetim"},
-      {id:"d_lock_kings_hot", type:"lock", active:false,
-       staff:"kingsley", days:["sat","sun"], shift:"O2",
-       text:"Cumartesi ve Pazar hot line açılış Kingsley (06:30) — sabit"},
-      {id:"d_lock_atakan_mid", type:"lock", active:false,
-       staff:"atakan", days:["sat","sun"], shift:"MD",
-       text:"Cumartesi ve Pazar Atakan mid shift (destek rolüne geçince kapatıldı)"},
-      {id:"d_flex_arina", type:"flexOff", active:false, count:2,
-       staff:"arina", days:["mon","tue","wed"],
-       text:"Pazartesi/Salı/Çarşamba günlerinden 2'sinde off"},
-      {id:"d_full_jackson", type:"fullHours", active:true, target:32,
-       staff:["jackson"], text:"Jackson 4 gün / 32 saat alsın"},
-      {id:"d_full_core", type:"fullHours", active:true, target:40,
-       staff:["arina","kingsley"],
-       text:"Kingsley, Arina 40 saat — diğerleri kalanı alır"},
       {id:"d_gun_denge", type:"dayBalance", active:true, weight:40,
        text:"Günler overall puanına göre dengelensin — zayıflar aynı güne yığılmasın"}
     ],   // kalıcı kurallar — her üretimde uygulanır
@@ -1025,86 +1150,11 @@ function defaultState(){
       sat:["O1","O2","MD","C1","C2","DO","DC"],
       sun:["O1","O2","MD","C1","C2","DO","DC"]
     },
-    history: [{
-      week: "Elle hazırlanan hafta · Final staffing plan",
-      names: {ziba:"Ziba", nur:"Nur", zaid:"Zaid", mehtab:"Mehtab"},   // ekipten ayrılanların adı geçmişte korunur
-      schedule: {
-        mon:{SW:"mehtab", O1:"atakan",   O2:"kingsley", MD:"jackson", C1:"zaid",   C2:"ziba"},
-        tue:{SW:"mehtab", O1:"arina",    O2:"atakan",                 C1:"kingsley",C2:"nur"},
-        wed:{SW:"mehtab", O1:"nur",      O2:"jackson",                C1:"arina",  C2:"zaid"},
-        thu:{SW:"ziba",   O1:"mehtab",   O2:"jackson",                C1:"kingsley",C2:"nur"},
-        fri:{SW:"nur",    O1:"atakan",   O2:"jackson",  MD:"arina",   C1:"ziba",   C2:"kingsley"},
-        sat:{SW:"nur",    O1:"atakan",   O2:"kingsley", MD:"arina",   C1:"zaid",   C2:"ziba"},
-        sun:{SW:"nur",    O1:"atakan",   O2:"kingsley", MD:"arina",   C1:"mehtab", C2:"zaid"}
-      }
-    }],
     actual: {},     // gerçekleşen günlük satış (boşsa tahmin kullanılır)
-    sales: {mon:8400, tue:8400, wed:8400, thu:9450, fri:11550, sat:13300, sun:11900},
-    staff: [
-      {id:"atakan", name:"Atakan", gender:"e", role:"GM / owner", wage:0, salary:50000, paid:false,
-       early:false, earliest:"06:00", fixedStart:"06:00", weekends:true, maxDays:5, maxHours:40, maxCloses:0, noClose:true, fillTier:0,
-       flattop:true, mentor:true, needsMentor:false, closeThenOff:false, fixedOff:[],
-       skills:{cold:5,hot:5,fin:5,sand:5,sau:5,close:5}, tasks:"", train:""},
-
-      {id:"kingsley", name:"Kingsley", gender:"e", role:"Line cook", wage:17.50, paid:true,
-       early:false, earliest:"06:30", weekends:true, maxDays:5, maxHours:40, maxCloses:3, closeDays:null,
-       flattop:true, mentor:true, needsMentor:false, closeThenOff:true, fixedOff:[],
-       skills:{cold:4,hot:5,fin:5,sand:2,sau:2,close:3}, tasks:"Defrost bread", train:"cold"},
-
-      {id:"arina", name:"Arina", gender:"k", role:"Supervisor", wage:17.50, paid:true,
-       early:false, earliest:"06:00", fixedStart:"06:00", weekends:true, maxDays:5, maxHours:40, maxCloses:0, noClose:true, closeDays:null,
-       flattop:false, mentor:true, needsMentor:false, closeThenOff:false, fixedOff:[],
-       skills:{cold:5,hot:4,fin:4,sand:4,sau:2,close:3}, tasks:"Defrost bread", train:"hot"},
-
-      {id:"jackson", name:"Jackson", gender:"e", role:"Line cook", wage:17.50, paid:true,
-       early:false, earliest:"06:30", weekends:true, maxDays:4, maxHours:32, maxCloses:4, closeDays:null,
-       flattop:true, mentor:false, needsMentor:false, coverTrainee:true, fillTier:1, closeThenOff:false, fixedOff:[],
-       skills:{cold:4,hot:4,fin:3,sand:1,sau:2,close:5}, tasks:"", train:"sand"},
-
-      // Yeni ekip — bilgiler Ekip sekmesinden doldurulacak (beceriler 1'de bekliyor)
-      {id:"edward", name:"Edward", gender:"e", role:"Line cook", wage:17.50, paid:true,
-       early:false, earliest:"06:00", fixedStart:"06:00", weekends:true, maxDays:5, maxHours:40, maxCloses:3, closeDays:null,
-       flattop:false, mentor:false, needsMentor:true, closeThenOff:false, fixedOff:[], fillTier:1,
-       skills:{cold:1,hot:1,fin:1,sand:1,sau:1,close:1}, tasks:"", train:""},
-
-      {id:"ramtin", name:"Ramtin", gender:"e", role:"Line cook", wage:17.50, paid:true,
-       early:false, earliest:"06:00", fixedStart:"06:00", weekends:true, maxDays:5, maxHours:40, maxCloses:3, closeDays:null,
-       flattop:false, mentor:false, needsMentor:true, closeThenOff:false, fixedOff:[], fillTier:1,
-       skills:{cold:1,hot:1,fin:1,sand:1,sau:1,close:1}, tasks:"", train:""},
-
-      {id:"paris", name:"Paris", gender:"k", role:"Line cook", wage:17.50, paid:true,
-       early:false, earliest:"06:00", fixedStart:"06:00", weekends:true, maxDays:5, maxHours:40, maxCloses:3, closeDays:null,
-       flattop:false, mentor:false, needsMentor:true, closeThenOff:false, fixedOff:[], fillTier:1,
-       skills:{cold:1,hot:1,fin:1,sand:1,sau:1,close:1}, tasks:"", train:""},
-
-      {id:"yakup", name:"Yakup", gender:"e", role:"Dishwasher", type:"dish", wage:17.50, paid:true,
-       early:false, earliest:"07:00", weekends:true, maxDays:5, maxHours:40, maxCloses:3, closeDays:null,
-       flattop:false, mentor:false, needsMentor:false, closeThenOff:false, fixedOff:[],
-       skills:{cold:1,hot:1,fin:1,sand:1,sau:1,close:1,dish:3}, tasks:"", train:""},
-
-      {id:"mieron", name:"Mieron", gender:"e", role:"Dishwasher", type:"dish", wage:17.50, paid:true,
-       early:false, earliest:"07:00", weekends:true, maxDays:5, maxHours:40, maxCloses:3, closeDays:null,
-       flattop:false, mentor:false, needsMentor:false, closeThenOff:false, fixedOff:[],
-       skills:{cold:1,hot:1,fin:1,sand:1,sau:1,close:1,dish:3}, tasks:"", train:""},
-
-      {id:"mensa", name:"Mensa", gender:"e", role:"Dishwasher", type:"dish", wage:17.50, paid:true,
-       early:false, earliest:"07:00", weekends:true, maxDays:5, maxHours:40, maxCloses:3, closeDays:null,
-       flattop:false, mentor:false, needsMentor:false, closeThenOff:false, fixedOff:[],
-       skills:{cold:1,hot:1,fin:1,sand:1,sau:1,close:1,dish:3}, tasks:"", train:""}
-    ],
+    sales: {mon:10000, tue:10000, wed:10000, thu:10000, fri:10000, sat:10000, sun:10000},
+    staff: [],      // ekip uygulamadan eklenir; veriler bulutta (Supabase) durur
     diag: {},       // dolmayan slotların sebepleri
-    avail: {   // Jackson hafta sonu çalışmıyor; diğerleri tam müsait
-      atakan:  {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"ok", sun:"ok"},
-      kingsley:{mon:"ok", tue:"ok", wed:"ok",  thu:"ok", fri:"ok",  sat:"ok", sun:"ok"},
-      arina:   {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"ok", sun:"ok"},
-      jackson: {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"off", sun:"off"},
-      edward:  {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"ok", sun:"ok"},
-      ramtin:  {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"ok", sun:"ok"},
-      paris:   {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"ok", sun:"ok"},
-      yakup:   {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"ok", sun:"ok"},
-      mieron:  {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"ok", sun:"ok"},
-      mensa:   {mon:"ok", tue:"ok", wed:"ok", thu:"ok", fri:"ok", sat:"ok", sun:"ok"}
-    },
+    avail: {},
     availTime: {},  // staffId -> {day: "HH:MM"} — o gün en erken gelebildiği saat
     availEnd: {},   // staffId -> {day: "HH:MM"} — o gün en geç kalabildiği saat
     schedule: {}    // day -> {shiftId: staffId|""}
@@ -5990,9 +6040,13 @@ function oneOnOneCSS(scope){
   ${k}.oo h3.sec + .fn{margin-top:-4px}`;
 }
 
-async function save(){ await store.set(KEY, S); }
+async function save(){ await store.set(KEY, S); cloud.schedule(); }
 async function boot(){
-  const saved = await store.get(KEY);
+  let saved = await store.get(KEY);
+  if(await cloud.init()){
+    saved = await cloud.loadInitial(saved);
+    if(saved) await store.set(KEY, saved);
+  }
   let migrated = false;
   if(saved && saved.staff && saved.staff.length){
     if((saved.rulesVersion||0) < RULES_VERSION){
@@ -6083,6 +6137,11 @@ async function boot(){
         Object.keys(saved.req).forEach(k=>{
           if(Array.isArray(saved.req[k])) saved.req[k] = saved.req[k].filter(x=>x !== "SW");
         });
+      }
+      // Kullanıcının kuralları korunur; varsayılanda olup kayıtta olmayan yeni kurallar eklenir
+      if(Array.isArray(saved.directives)){
+        const yeni = fresh.directives.filter(d => !saved.directives.some(x=>x.id === d.id));
+        fresh.directives = saved.directives.concat(yeni);
       }
       if(saved.lang) fresh.lang = saved.lang;
       if(saved.softShare !== undefined) fresh.softShare = saved.softShare;
