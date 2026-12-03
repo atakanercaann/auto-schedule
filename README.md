@@ -20,3 +20,8 @@ Veriler Supabase'de tek satırda (`app_state`, id `main`) durur; uygulama e-post
 - Erişim: sadece `editors` tablosundaki e-postalar okuyup yazabilir (RLS).
 - Otomatik yedek: her saat en fazla bir önceki hal `app_state_history`'e kaydedilir, 60 gün saklanır.
 - Bu repoda kişisel veri yok; ekip, ücretler, puanlar ve programlar sadece bulutta durur.
+
+## Erişim ve yetkiler
+`supabase/02_access.sql` kişi bazında yetki ekler. Uygulamadaki **Erişim** sekmesinden (sadece admin) kişi eklenir ve her bölüm için Görmez / Görür / Düzenler seçilir:
+program, müsaitlik, ekip bilgileri, beceri puanları, ücretler ve labour, kurallar/ayarlar, arşiv.
+Veri `state_load` / `state_save` fonksiyonlarından geçer: görülemeyen bölümler sunucuda çıkarılır, sadece düzenlenebilen bölümler kaydedilir.

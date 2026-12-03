@@ -198,6 +198,27 @@
   #loginGate button{font:inherit;font-size:15px;font-weight:600;padding:11px;border:none;border-radius:8px;
     background:var(--ink,#222);color:#fff;cursor:pointer}
   #loginGate .err{color:var(--alert,#b00);font-size:13px;min-height:16px}
+  /* yetki: sadece görme */
+  button.act:disabled{opacity:.35;cursor:not-allowed}
+  .panel.ro input,.panel.ro select,.panel.ro textarea,.panel.ro button:not(.roOk),.panel.ro .avail td{pointer-events:none}
+  .panel.ro input,.panel.ro select,.panel.ro textarea{opacity:.7}
+  .panel.ro button:not(.roOk){opacity:.4}
+  .panel.ro .dayPills button,.panel.ro .segView button{pointer-events:auto;opacity:1}
+  .roNote{background:#EEF2F6;border:1px solid #CFDBE5;color:#3C5468;border-radius:8px;padding:8px 12px;font-size:13px;margin:0 0 12px}
+  body.no-pay #probe,body.no-pay .hours,body.no-pay #homeCards .kpi:first-child,
+  body.no-pay div:has(> [data-f="wage"]),body.no-pay div:has(> [data-f="salary"]),
+  body.no-pay label:has(> [data-f="paid"]){display:none!important}
+  body.no-skills .ov,body.no-skills .skills,body.no-skills .skHead,body.no-skills #btnSkillPdf,
+  body.no-skills .oneOn,body.no-skills div:has(> [data-f="train"]),
+  body.no-skills label:has(> [data-f="hideReport"]){display:none!important}
+  body.no-ai .aiWrap{display:none!important}
+  .acc{border:1px solid var(--edge);border-radius:10px;background:var(--panel);padding:14px 16px;margin-bottom:12px}
+  .acc h5{margin:0 0 10px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .acc h5 .badge{font-size:11px;font-weight:600;background:var(--ink);color:#fff;border-radius:99px;padding:2px 9px}
+  .accGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 14px}
+  .accGrid label{font-size:12px;color:var(--ink-2);display:block;margin-bottom:3px}
+  .accGrid select,.accGrid input{width:100%;font:inherit;font-size:14px;padding:7px 8px;border:1px solid var(--edge-2);border-radius:7px;background:var(--panel)}
+  .accBtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
   .slot .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .chip{font-size:11px;font-weight:520;padding:2px 8px;border-radius:99px;color:#fff}
   .chip.cold{background:var(--cold)} .chip.hot{background:var(--hot)}
@@ -651,6 +672,7 @@
     <button role="tab" aria-selected="false" data-tab="arch"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="4" rx="1"/><path d="M4 8v7.5a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8M8 11.5h4"/></svg><span>Arşiv</span></button>
     <button role="tab" aria-selected="false" data-tab="rules"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h10M5 10h10M5 16.5h10"/><circle cx="8" cy="3.5" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="7" cy="16.5" r="1.6"/></svg><span>Kurallar</span></button>
     <button role="tab" aria-selected="false" data-tab="setup"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.6v2M10 15.4v2M2.6 10h2M15.4 10h2M4.8 4.8l1.4 1.4M13.8 13.8l1.4 1.4M15.2 4.8l-1.4 1.4M6.2 13.8l-1.4 1.4"/></svg><span>Ayarlar</span></button>
+    <button role="tab" aria-selected="false" data-tab="access" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg><span>Erişim</span></button>
     <button class="pin" id="railPin" aria-pressed="false" title="Menüyü açık tut"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5h6M10 3.5v13M6 8l4-4 4 4"/></svg><span>Açık tut</span></button>
   </nav>
 
@@ -814,6 +836,16 @@
     <div id="team"></div>
   </section>
 
+  <!-- ================= ERİŞİM ================= -->
+  <section class="panel" id="tab-access" hidden>
+    <p class="hint">Uygulamayı kimin kullanabileceğini ve neyi görüp neyi değiştirebileceğini buradan seçersin.
+      Gizli bölümler o kişinin tarayıcısına hiç gönderilmez; sadece görme yetkisi olan bölümde yaptığı değişiklik kaydedilmez.<br>
+      <b>Yeni kişi için iki adım:</b> 1) Aşağıdan e-postasını ve yetkilerini ekle. 2) Supabase → Authentication → Users → <b>Add user</b> ile aynı e-postaya şifre oluştur (Auto Confirm işaretli) ve şifreyi kişiye ver.</p>
+    <div id="accList"></div>
+    <h4 class="secTitle">Yeni kişi ekle</h4>
+    <div id="accNew"></div>
+  </section>
+
   <!-- ================= SETUP ================= -->
   <section class="panel" id="tab-setup" hidden>
     <div class="sub">
@@ -949,6 +981,72 @@ const KEY = "autoschedule:v1";
    sadece bu cihazda çalışır. Anon anahtar herkese açık olabilir:
    veriye erişimi veritabanındaki kurallar (RLS) ve giriş korur.
    ============================================================ */
+/* ---------- Yetkiler ---------- */
+// Bölümler: program, avail, team, skills, pay, rules, arch · seviyeler: none / view / edit
+const AREAS = [
+  {k:"program", ad:"Haftalık program",                 min:"view"},
+  {k:"avail",   ad:"Müsaitlik"},
+  {k:"team",    ad:"Ekip bilgileri (isim, rol, limitler)"},
+  {k:"skills",  ad:"Beceri puanları, overall, 1:1 ve raporlar"},
+  {k:"pay",     ad:"Ücretler ve labour cost"},
+  {k:"rules",   ad:"Kurallar, şiftler ve ayarlar"},
+  {k:"arch",    ad:"Arşiv"}
+];
+const LEVEL_AD = {none:"Görmez", view:"Görür", edit:"Düzenler"};
+const ROLE_TEMPLATES = {
+  "Supervisor":    {program:"edit", avail:"edit", team:"view", skills:"none", pay:"none", rules:"view", arch:"view"},
+  "Manager":       {program:"edit", avail:"edit", team:"edit", skills:"edit", pay:"view", rules:"edit", arch:"edit"},
+  "Görüntüleyici": {program:"view", avail:"none", team:"none", skills:"none", pay:"none", rules:"none", arch:"none"}
+};
+let ME = {is_admin:true, perms:{}};   // bulut kapalıyken her şey açık
+function can(area, need){
+  if(ME.is_admin) return true;
+  const v = (ME.perms||{})[area] || "none";
+  return need === "edit" ? v === "edit" : v !== "none";
+}
+function canGenerate(){ return can("program","edit") && can("skills","view") && can("avail","view"); }
+function applyPerms(){
+  const b = document.body;
+  b.classList.toggle("no-pay", !can("pay"));
+  b.classList.toggle("no-skills", !can("skills"));
+  b.classList.toggle("no-ai", !ME.is_admin);
+  const tabVis = {avail:can("avail"), team:can("team"), arch:can("arch"), rules:can("rules"), setup:can("rules"), access:!!ME.is_admin};
+  Object.keys(tabVis).forEach(t=>{
+    const btn = document.querySelector(`nav.tabs button[data-tab="${t}"]`);
+    if(btn) btn.hidden = !tabVis[t];
+    if(!tabVis[t]){ const pn = document.getElementById("tab-"+t); if(pn && !pn.hidden){
+      document.querySelector('nav.tabs button[data-tab="home"]').click(); } }
+  });
+  const ro = {home:!can("program","edit"), plan:!can("program","edit"), avail:!can("avail","edit"),
+              team:!can("team","edit") && !can("skills","edit") && !can("pay","edit"),
+              arch:!can("arch","edit"), rules:!can("rules","edit"), setup:!can("rules","edit")};
+  Object.keys(ro).forEach(t=>{
+    const pn = document.getElementById("tab-"+t); if(!pn) return;
+    pn.classList.toggle("ro", ro[t]);
+    let n = pn.querySelector(":scope > .roNote");
+    if(ro[t] && !n){ n = document.createElement("p"); n.className = "roNote";
+      n.textContent = "Bu bölümü sadece görüntüleme yetkin var; değişiklik yapılamaz."; pn.prepend(n); }
+    if(!ro[t] && n) n.remove();
+  });
+  ["btnPrint","btnMore","btnPush","btnCopy","btnToggleOk","homePush","btnSkillPdf"].forEach(id=>{
+    const el = document.getElementById(id); if(el) el.classList.add("roOk"); });
+  ["btnSave","btnCopyData","btnLoad","btnPaste"].forEach(id=>{
+    const el = document.getElementById(id); if(el) el.hidden = !ME.is_admin; });
+  const genOk = canGenerate();
+  ["btnGen","btnAgain","homeGen","dirtyGen","dirtyGen2"].forEach(id=>{
+    const el = document.getElementById(id); if(!el) return;
+    el.disabled = !genOk;
+    el.title = genOk ? "" : "Program oluşturmak için program düzenleme, müsaitlik ve beceri puanlarını görme yetkisi gerekir";
+  });
+}
+// Yetkiyle gizlenmiş alanlar eksik gelir; ekran çökmesin diye boşlarını doldur
+function normalizeState(){
+  (S.staff||[]).forEach(p=>{ if(!p.skills) p.skills = {}; });
+  S.avail = S.avail || {}; S.availTime = S.availTime || {}; S.availEnd = S.availEnd || {};
+  S.history = S.history || []; S.actual = S.actual || {};
+  if(!S.sales) S.sales = {mon:0,tue:0,wed:0,thu:0,fri:0,sat:0,sun:0};
+}
+
 const SB_URL = "https://ayjrntqssjkwjiliflht.supabase.co";
 const SB_KEY = "sb_publishable_ybT2fhKAzAmfWskCorkTaQ_AnbaRDHN";
 const SYNC_KEY = "autoschedule:synced";   // bu cihaz bulutla en az bir kez eşleşti mi
@@ -1008,25 +1106,35 @@ const cloud = {
     });
   },
   async fetch(){
-    const {data, error} = await this.sb.from("app_state").select("data, updated_at").eq("id", "main").maybeSingle();
+    const {data, error} = await this.sb.rpc("state_load");
     if(error) throw error;
-    return data;   // null: bulut boş
+    if(data && data.me){ ME = data.me; ME.perms = ME.perms || {}; }
+    return data && data.data ? {data: data.data, updated_at: data.updated_at} : null;   // null: bulut boş
   },
   // Açılışta hangi veri kullanılacak? Bulut > bu cihaz; ilk eşleşmede çakışırsa sorulur.
   async loadInitial(local){
     let row = null;
     try{ row = await this.fetch(); }
-    catch(e){ this.on = false; this.tag("☁ bağlanamadı — bu cihazda kaydediliyor", "err"); return local; }
+    catch(e){
+      if(/erişim|42501|permission/i.test((e && (e.message || e.code)) || "")){
+        await this.sb.auth.signOut();
+        document.body.innerHTML = `<div id="loginGate"><form><h2>Auto<b>Schedule</b></h2>
+          <p>Bu e-postanın uygulamaya erişimi yok. Yöneticinden seni Erişim sayfasına eklemesini iste.</p>
+          <button type="button" onclick="location.reload()">Başka hesapla gir</button></form></div>`;
+        return new Promise(()=>{});
+      }
+      this.on = false; this.tag("☁ bağlanamadı — bu cihazda kaydediliyor", "err"); return local;
+    }
     let synced = false;
     try{ synced = !!window.localStorage.getItem(SYNC_KEY); }catch(e){}
     const localDolu = local && Array.isArray(local.staff) && local.staff.length;
     if(!row){
       // Bulut boş: bu cihazda veri varsa o yüklenir
-      if(localDolu){ this.rev = null; this.pending = true; setTimeout(()=>this.push(), 0); }
-      return local;
+      if(localDolu && ME.is_admin){ this.rev = null; this.pending = true; setTimeout(()=>this.push(), 0); }
+      return ME.is_admin ? local : null;
     }
     this.rev = row.updated_at;
-    if(localDolu && !synced && JSON.stringify(local) !== JSON.stringify(row.data)){
+    if(ME.is_admin && localDolu && !synced && JSON.stringify(local) !== JSON.stringify(row.data)){
       const yes = document.getElementById("askYes"), no = document.getElementById("askNo");
       const eskiY = yes && yes.textContent, eskiN = no && no.textContent;
       if(yes) yes.textContent = "Bu cihazdakini";
@@ -1054,11 +1162,9 @@ const cloud = {
     if(!this.on || this.busy) return;
     this.busy = true; this.pending = false;
     try{
-      const now = new Date().toISOString();
-      const {error} = await this.sb.from("app_state")
-        .upsert({id:"main", data:S, updated_at:now, updated_by:this.email});
+      const {data, error} = await this.sb.rpc("state_save", {p_data: S});
       if(error) throw error;
-      this.rev = now;
+      this.rev = data || new Date().toISOString();
       try{ window.localStorage.setItem(SYNC_KEY, "1"); }catch(e){}
       this.tag("☁ kaydedildi", "ok");
     }catch(e){
@@ -1080,9 +1186,88 @@ const cloud = {
     toast("Başka cihazdaki değişiklikler yüklendi.");
   }
 };
+// ---------- Erişim sayfası (sadece admin) ----------
+function accForm(e, yeni){
+  const perms = Object.assign({}, ROLE_TEMPLATES.Supervisor, (e && e.perms) || {});
+  const rol = (e && e.role) || "Supervisor";
+  const sablon = Object.keys(ROLE_TEMPLATES).map(r=>`<option ${r===rol?"selected":""}>${r}</option>`).join("") +
+    `<option ${!ROLE_TEMPLATES[rol]?"selected":""} value="Özel">Özel</option>`;
+  return `<div class="accGrid">
+    ${yeni ? `<div><label>E-posta</label><input type="email" data-a="email" placeholder="ornek@gmail.com"></div>` : ""}
+    <div><label>İsim</label><input type="text" data-a="name" value="${(e && e.name) || ""}" placeholder="Arina"></div>
+    <div><label>Rol (hazır şablon)</label><select data-a="role">${sablon}</select></div>
+    ${AREAS.map(a=>`<div><label>${a.ad}</label><select data-p="${a.k}">
+      ${["none","view","edit"].filter(l=>!(a.min==="view" && l==="none")).map(l=>
+        `<option value="${l}" ${perms[a.k]===l?"selected":""}>${LEVEL_AD[l]}</option>`).join("")}</select></div>`).join("")}
+  </div>`;
+}
+function accRead(box){
+  const o = {perms:{}};
+  box.querySelectorAll("[data-a]").forEach(i=>{ o[i.dataset.a] = i.value.trim(); });
+  box.querySelectorAll("[data-p]").forEach(i=>{ o.perms[i.dataset.p] = i.value; });
+  return o;
+}
+function accWire(box){
+  const r = box.querySelector('[data-a="role"]');
+  r.addEventListener("change", ()=>{
+    const t = ROLE_TEMPLATES[r.value]; if(!t) return;
+    box.querySelectorAll("[data-p]").forEach(i=>{ i.value = t[i.dataset.p]; });
+  });
+  box.querySelectorAll("[data-p]").forEach(i=>i.addEventListener("change", ()=>{
+    const o = accRead(box);
+    const es = Object.keys(ROLE_TEMPLATES).find(n => AREAS.every(a => ROLE_TEMPLATES[n][a.k] === o.perms[a.k]));
+    r.value = es || "Özel";
+  }));
+}
+async function renderAccess(){
+  const list = document.getElementById("accList"), yeni = document.getElementById("accNew");
+  if(!list) return;
+  if(!cloud.on){ list.innerHTML = `<p class="note">Erişim yönetimi bulut bağlantısı açıkken çalışır.</p>`; yeni.innerHTML = ""; return; }
+  list.innerHTML = `<p class="note">Yükleniyor…</p>`;
+  const {data, error} = await cloud.sb.from("editors").select("*").order("is_admin", {ascending:false});
+  if(error){ list.innerHTML = `<p class="note">Liste alınamadı: ${error.message}. Supabase'de 02_access.sql çalıştırıldı mı?</p>`; return; }
+  list.innerHTML = "";
+  (data||[]).forEach(e=>{
+    const box = document.createElement("div"); box.className = "acc";
+    const ben = (e.email||"").toLowerCase() === (cloud.email||"").toLowerCase();
+    if(e.is_admin){
+      box.innerHTML = `<h5>${e.name || e.email} <span class="badge">Admin</span>${ben ? " <span class='sm'>(sen)</span>" : ""}</h5>
+        <p class="hint" style="margin:0">${e.email} · her şeyi görür, düzenler ve erişimi yönetir.</p>`;
+    } else {
+      box.innerHTML = `<h5>${e.name || e.email} <span class="badge">${e.role || "Özel"}</span></h5>
+        <p class="hint" style="margin:0 0 8px">${e.email}</p>${accForm(e, false)}
+        <div class="accBtns"><button class="act" data-save>Kaydet</button>
+        <button class="act ghost" data-del style="color:var(--alert)">Erişimi kaldır</button></div>`;
+      accWire(box);
+      box.querySelector("[data-save]").addEventListener("click", async ()=>{
+        const o = accRead(box);
+        const {error} = await cloud.sb.from("editors").update({name:o.name||null, role:o.role, perms:o.perms}).eq("email", e.email);
+        toast(error ? "Kaydedilemedi: " + error.message : `${o.name || e.email} — yetkiler kaydedildi.`);
+        if(!error) renderAccess();
+      });
+      box.querySelector("[data-del]").addEventListener("click", async ()=>{
+        if(!await ask(`${e.name || e.email} artık uygulamaya giremeyecek. Devam?`)) return;
+        const {error} = await cloud.sb.from("editors").delete().eq("email", e.email);
+        toast(error ? "Kaldırılamadı: " + error.message : "Erişim kaldırıldı.");
+        renderAccess();
+      });
+    }
+    list.appendChild(box);
+  });
+  yeni.innerHTML = `<div class="acc">${accForm(null, true)}<div class="accBtns"><button class="act" id="accAdd">Ekle</button></div></div>`;
+  const nb = yeni.querySelector(".acc"); accWire(nb);
+  document.getElementById("accAdd").addEventListener("click", async ()=>{
+    const o = accRead(nb);
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email||"")){ toast("Geçerli bir e-posta yaz."); return; }
+    const {error} = await cloud.sb.from("editors").insert({email:o.email.toLowerCase(), name:o.name||null, role:o.role, perms:o.perms, is_admin:false});
+    if(error){ toast("Eklenemedi: " + (/duplicate/i.test(error.message) ? "bu e-posta zaten listede." : error.message)); return; }
+    toast(`${o.name || o.email} eklendi. Şimdi Supabase'de bu e-postaya kullanıcı oluştur.`);
+    renderAccess();
+  });
+}
 // Dışarıdan veri gelince (bulut) ekranı yeniden kur
 function afterExternalLoad(){
-  applyDataFixes(); ensureAvail();
+  normalizeState(); applyDataFixes(); ensureAvail(); applyPerms();
   document.getElementById("weekLabel").value = S.week || "";
   renderAll(); renderSetup(); renderHome(); renderRules();
 }
@@ -1396,7 +1581,7 @@ function overall(p){
   const pay = softShare() / 100;
   return ist * (1 - pay) + tarz * pay;
 }
-const overallTxt = p => overall(p).toFixed(1);
+const overallTxt = p => can("skills") ? overall(p).toFixed(1) : "–";
 // 5'lik puanı okunur etikete çevir
 function overallBand(v){
   if(v >= 4.0) return {k:"a", ad:"güçlü"};
@@ -1442,6 +1627,7 @@ function supportTimes(pid){
 }
 // O gün line'da duran aşçıların ortalama overall'ı (destek sayılmaz)
 function dayStrength(dk){
+  if(!can("skills")) return null;
   const day = S.schedule[dk] || {};
   const puan = Object.keys(day).map(sid=>({sh:shift(sid), pid:day[sid]}))
     .filter(x => x.sh && (x.sh.role||"cook") === "cook" && x.pid)
@@ -2339,6 +2525,7 @@ function gapReason(dk, sid){
 }
 
 function generate(shuffleSeed){
+  if(!canGenerate()){ toast("Program oluşturma yetkin yok — slotları elle değiştirebilirsin."); return; }
   const base = shuffleSeed || 1;
   const combos = flexCombos();
   const tries = Math.max(4, Math.ceil(20 / combos.length));
@@ -4024,9 +4211,10 @@ if(window.matchMedia && matchMedia("(hover: none)").matches) document.body.class
 document.querySelectorAll("nav.tabs button[data-tab]").forEach(b=>{
   b.addEventListener("click", (ev)=>{
     document.querySelectorAll("nav.tabs button[data-tab]").forEach(x=>x.setAttribute("aria-selected", x===b));
-    ["home","plan","avail","team","arch","rules","setup"].forEach(t=>{
+    ["home","plan","avail","team","arch","rules","setup","access"].forEach(t=>{
       document.getElementById("tab-"+t).hidden = (t !== b.dataset.tab);
     });
+    if(b.dataset.tab === "access") renderAccess();
     if(b.dataset.tab === "home") renderHome();
     if(b.dataset.tab === "arch") renderArchive();
     if(b.dataset.tab === "rules") renderRules();
@@ -6266,10 +6454,12 @@ async function boot(){
       }
     });
   })();
+  normalizeState();
   applyDataFixes();
   ensureAvail();
-  if(migrated){ generate(1); await save(); }
-  if(!Object.keys(S.schedule||{}).length) generate(1);
+  applyPerms();
+  if(migrated && canGenerate()){ generate(1); await save(); }
+  if(!Object.keys(S.schedule||{}).length && canGenerate()) generate(1);
   document.getElementById("weekLabel").value = S.week || "";
   if(S.railPinned){
     document.querySelector("nav.tabs").classList.add("pinned");
