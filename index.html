@@ -230,6 +230,12 @@
     background:#2E8B57;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(46,139,87,.18)}
   .onl{color:#1F6B41;font-weight:600}
   .offl{color:var(--ink-2)}
+  .presBox{background:var(--surface);border:1px solid var(--edge);border-radius:12px;padding:12px 16px;margin:0 0 14px}
+  .presBox h4{margin:0 0 8px;font-size:15px}
+  .presBox ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px}
+  .presBox li{font-size:14px}
+  .presBox li b{margin-right:6px}
+  .presBox .sm{font-size:12.5px;color:var(--ink-2)}
   .slot .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .chip{font-size:11px;font-weight:520;padding:2px 8px;border-radius:99px;color:#fff}
   .chip.cold{background:var(--cold)} .chip.hot{background:var(--hot)}
@@ -790,6 +796,7 @@
 
   <!-- ================= PLAN ================= -->
   <section class="panel" id="tab-home">
+    <div id="homePresence" class="presBox" hidden></div>
     <div class="cards" id="homeCards"></div>
     <h4 class="secTitle">Bu hafta dikkat edilecekler</h4>
     <ul class="checks-list" id="homeIssues"></ul>
@@ -1193,6 +1200,8 @@ const cloud = {
       };
     }
     this.tag("☁ bağlı", "ok");
+    // Kim olduğu sunucudan gelene kadar yetkisiz say
+    ME = {is_admin:false, perms:{}};
     // Çevrimiçi: ~45 sn'de bir "buradayım"; admin başkalarını izler
     this.beat();
     setInterval(()=>{ if(!document.hidden) this.beat(); }, 45000);
@@ -1346,6 +1355,17 @@ async function presenceRefresh(){
       : `${on.length} kişi çevrimiçi`;
     el.title = on.map(e => `${e.name || e.email}: ${seenTxt(e)}`).join("\n");
     el.onclick = ()=>document.querySelector('nav.tabs button[data-tab="access"]').click();
+  }
+  // Ana sayfa kutusu: herkes, durumu ile
+  const hb = document.getElementById("homePresence");
+  if(hb){
+    const digerleri = data.filter(e => (e.email||"").toLowerCase() !== ben);
+    hb.hidden = false;
+    hb.innerHTML = `<h4>Ekip erişimi</h4>` + (digerleri.length
+      ? `<ul>${digerleri.map(e=>`<li><b>${e.name || e.email}</b><span class="${isOnline(e)?"onl":"offl"}">${seenTxt(e)}</span></li>`).join("")}</ul>`
+      : `<p class="sm" style="margin:0">Henüz kimseye erişim vermedin — Erişim sekmesinden ekleyebilirsin.</p>`) +
+      (data.some(e => "last_seen" in e) ? "" :
+        `<p class="sm" style="margin:8px 0 0;color:var(--alert)">Çevrimiçi takibi için Supabase'de 03_presence.sql çalıştırılmalı.</p>`);
   }
   document.querySelectorAll("[data-seen]").forEach(n=>{
     const e = data.find(x => x.email === n.dataset.seen);
@@ -6631,6 +6651,7 @@ async function boot(){
   applyDataFixes();
   ensureAvail();
   applyPerms();
+  if(cloud.on && ME.is_admin) presenceRefresh();
   if(migrated && canGenerate()){ generate(1); await save(); }
   if(!Object.keys(S.schedule||{}).length && canGenerate()) generate(1);
   document.getElementById("weekLabel").value = S.week || "";
