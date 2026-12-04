@@ -224,6 +224,12 @@
   .accGrid label{font-size:12px;color:var(--ink-2);display:block;margin-bottom:3px}
   .accGrid select,.accGrid input{width:100%;font:inherit;font-size:14px;padding:7px 8px;border:1px solid var(--edge-2);border-radius:7px;background:var(--panel)}
   .accBtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .presence{border:1px solid var(--edge);background:var(--surface);color:var(--ink);font:600 12px var(--body,inherit);
+    border-radius:99px;padding:5px 12px;margin-left:8px;cursor:pointer;min-height:30px;white-space:nowrap}
+  .presence::before,.onl::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;
+    background:#2E8B57;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(46,139,87,.18)}
+  .onl{color:#1F6B41;font-weight:600}
+  .offl{color:var(--ink-2)}
   .slot .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .chip{font-size:11px;font-weight:520;padding:2px 8px;border-radius:99px;color:#fff}
   .chip.cold{background:var(--cold)} .chip.hot{background:var(--hot)}
@@ -748,7 +754,8 @@
       <h1 class="mark">BREADY SCHEDULE</h1>
       <p>Bready mutfak — haftalık program · <span id="verTag" class="verChip"></span>
         <span id="cloudTag" class="cloudTag" hidden></span>
-        <button id="btnLogout" class="cloudOut" hidden title="Çıkış yap">Çıkış yap</button></p>
+        <button id="btnLogout" class="cloudOut" hidden title="Çıkış yap">Çıkış yap</button>
+        <button id="presence" class="presence" hidden></button></p>
     </div>
     <div class="langSeg" id="langSeg" role="group" aria-label="Dil / Language">
       <button data-lang="tr" aria-pressed="true">TR</button>
@@ -1186,6 +1193,10 @@ const cloud = {
       };
     }
     this.tag("☁ bağlı", "ok");
+    // Çevrimiçi: ~45 sn'de bir "buradayım"; admin başkalarını izler
+    this.beat();
+    setInterval(()=>{ if(!document.hidden) this.beat(); }, 45000);
+    document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) this.beat(); });
     // Başka cihazdaki değişiklikleri al: sekmeye dönünce ve dakikada bir
     document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) this.pull(); });
     setInterval(()=>{ if(!document.hidden) this.pull(); }, 60000);
@@ -1283,6 +1294,12 @@ const cloud = {
       clearTimeout(this.timer); this.timer = setTimeout(()=>this.push(), 15000);
     }finally{ this.busy = false; if(this.pending && !this.timer) this.schedule(); }
   },
+  beat(){
+    if(!this.sb) return;
+    const t = document.querySelector('nav.tabs button[aria-selected="true"]');
+    this.sb.rpc("touch_me", {p_tab: t ? t.dataset.tab : null}).then(()=>{}, ()=>{});
+    if(ME.is_admin) presenceRefresh();
+  },
   // Başka cihazda daha yeni kayıt varsa al (bu cihazda kaydedilmemiş değişiklik yoksa)
   async pull(){
     if(!this.on || this.pending || this.busy) return;
@@ -1296,6 +1313,46 @@ const cloud = {
     toast("Başka cihazdaki değişiklikler yüklendi.");
   }
 };
+// ---------- Çevrimiçi durumu (sadece admin görür) ----------
+const TAB_AD = {home:"Ana sayfa", plan:"Program", avail:"Müsaitlik", team:"Ekip", arch:"Arşiv",
+                rules:"Kurallar", setup:"Ayarlar", access:"Erişim"};
+const ONLINE_MS = 100000;   // son 100 sn içinde "buradayım" dediyse çevrimiçi
+let PRESENCE = [];
+function isOnline(e){ return e && e.last_seen && (Date.now() - new Date(e.last_seen).getTime()) < ONLINE_MS; }
+function seenTxt(e){
+  if(!e || !e.last_seen) return "henüz hiç girmedi";
+  if(isOnline(e)) return "çevrimiçi" + (e.last_tab && TAB_AD[e.last_tab] ? " · " + TAB_AD[e.last_tab] + " sekmesinde" : "");
+  const dk = Math.round((Date.now() - new Date(e.last_seen).getTime()) / 60000);
+  if(dk < 60) return `son görülme ${dk} dk önce`;
+  const d = new Date(e.last_seen), bugun = new Date();
+  const saat = d.toLocaleTimeString("tr-TR", {hour:"2-digit", minute:"2-digit"});
+  if(d.toDateString() === bugun.toDateString()) return `son görülme bugün ${saat}`;
+  const dun = new Date(bugun); dun.setDate(bugun.getDate() - 1);
+  if(d.toDateString() === dun.toDateString()) return `son görülme dün ${saat}`;
+  return `son görülme ${d.toLocaleDateString("tr-TR", {day:"numeric", month:"short"})} ${saat}`;
+}
+async function presenceRefresh(){
+  if(!cloud.on || !ME.is_admin) return;
+  const {data, error} = await cloud.sb.from("editors").select("*");
+  if(error || !data) return;
+  PRESENCE = data;
+  const ben = (cloud.email || "").toLowerCase();
+  const on = data.filter(e => isOnline(e) && (e.email||"").toLowerCase() !== ben);
+  const el = document.getElementById("presence");
+  if(el){
+    el.hidden = !on.length;
+    el.textContent = on.length === 1
+      ? `${on[0].name || on[0].email} çevrimiçi` + (TAB_AD[on[0].last_tab] ? ` · ${TAB_AD[on[0].last_tab]}` : "")
+      : `${on.length} kişi çevrimiçi`;
+    el.title = on.map(e => `${e.name || e.email}: ${seenTxt(e)}`).join("\n");
+    el.onclick = ()=>document.querySelector('nav.tabs button[data-tab="access"]').click();
+  }
+  document.querySelectorAll("[data-seen]").forEach(n=>{
+    const e = data.find(x => x.email === n.dataset.seen);
+    if(e){ n.textContent = seenTxt(e); n.className = isOnline(e) ? "onl" : "offl"; }
+  });
+}
+
 // ---------- Erişim sayfası (sadece admin) ----------
 function accForm(e, yeni){
   const perms = Object.assign({}, ROLE_TEMPLATES.Supervisor, (e && e.perms) || {});
@@ -1343,9 +1400,10 @@ async function renderAccess(){
     if(e.is_admin){
       box.innerHTML = `<h5>${e.name || e.email} <span class="badge">Admin</span>${ben ? " <span class='sm'>(sen)</span>" : ""}</h5>
         <p class="hint" style="margin:0">${e.email} · her şeyi görür, düzenler ve erişimi yönetir.</p>`;
+      if(!ben) box.querySelector(".hint").insertAdjacentHTML("beforeend", ` · <span data-seen="${e.email}" class="${isOnline(e)?"onl":"offl"}">${seenTxt(e)}</span>`);
     } else {
       box.innerHTML = `<h5>${e.name || e.email} <span class="badge">${e.role || "Özel"}</span></h5>
-        <p class="hint" style="margin:0 0 8px">${e.email}</p>${accForm(e, false)}
+        <p class="hint" style="margin:0 0 8px">${e.email} · <span data-seen="${e.email}" class="${isOnline(e)?"onl":"offl"}">${seenTxt(e)}</span></p>${accForm(e, false)}
         <div class="accBtns"><button class="act" data-save>Kaydet</button>
         <button class="act ghost" data-del style="color:var(--alert)">Erişimi kaldır</button></div>`;
       accWire(box);
@@ -4329,6 +4387,7 @@ document.querySelectorAll("nav.tabs button[data-tab]").forEach(b=>{
       document.getElementById("tab-"+t).hidden = (t !== b.dataset.tab);
     });
     if(b.dataset.tab === "access") renderAccess();
+    if(typeof cloud !== "undefined" && cloud.on) cloud.beat();
     if(b.dataset.tab === "home") renderHome();
     if(b.dataset.tab === "arch") renderArchive();
     if(b.dataset.tab === "rules") renderRules();
