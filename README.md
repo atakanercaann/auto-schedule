@@ -25,3 +25,7 @@ Veriler Supabase'de tek satırda (`app_state`, id `main`) durur; uygulama e-post
 `supabase/02_access.sql` kişi bazında yetki ekler. Uygulamadaki **Erişim** sekmesinden (sadece admin) kişi eklenir ve her bölüm için Görmez / Görür / Düzenler seçilir:
 program, müsaitlik, ekip bilgileri, beceri puanları, ücretler ve labour, kurallar/ayarlar, arşiv.
 Veri `state_load` / `state_save` fonksiyonlarından geçer: görülemeyen bölümler sunucuda çıkarılır, sadece düzenlenebilen bölümler kaydedilir.
+
+## Çevrimiçi ve mesajlaşma
+- `supabase/03_presence.sql`: kim çevrimiçi, hangi sekmede, son görülme (sadece admin görür).
+- `supabase/04_chat.sql`: uygulama içi mesajlaşma. Admin erişim verdiği herkesle, diğerleri sadece adminle yazışır.

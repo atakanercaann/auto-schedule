@@ -236,6 +236,39 @@
   .presBox li{font-size:14px}
   .presBox li b{margin-right:6px}
   .presBox .sm{font-size:12.5px;color:var(--ink-2)}
+  /* mesajlaşma */
+  .chatBtn{border:1px solid var(--edge);background:var(--surface);color:var(--ink);font:600 12px var(--body,inherit);
+    border-radius:99px;padding:5px 12px;margin-left:8px;cursor:pointer;min-height:30px;white-space:nowrap}
+  .chatBtn .cnt{display:inline-block;background:var(--alert);color:#fff;border-radius:99px;font-size:11px;
+    min-width:18px;padding:1px 6px;margin-left:6px;text-align:center}
+  .chatBtn .cnt[hidden]{display:none}
+  .chatWrap{position:fixed;inset:0;z-index:80;background:rgba(28,20,16,.28);display:flex;justify-content:flex-end}
+  .chatWrap[hidden]{display:none}
+  .chatPanel{width:min(400px,100vw);height:100%;background:var(--surface);border-left:1px solid var(--edge);
+    display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(28,20,16,.15)}
+  .chatHead{display:flex;align-items:center;gap:8px;padding:14px 14px 12px;border-bottom:1px solid var(--edge)}
+  .chatHead b{font:600 17px var(--display,inherit)}
+  .chatSub{font-size:12px;color:var(--ink-2);flex:1}
+  .chatIcon{border:none;background:none;font-size:24px;line-height:1;color:var(--ink-2);cursor:pointer;padding:2px 8px;border-radius:8px}
+  .chatIcon:hover{background:var(--soft)}
+  .chatList{overflow:auto;flex:1}
+  .chatList button{display:block;width:100%;text-align:left;border:none;border-bottom:1px solid var(--edge);background:none;
+    padding:12px 16px;cursor:pointer;font:inherit;color:var(--ink)}
+  .chatList button:hover{background:var(--soft)}
+  .chatList .nm{font-weight:600;display:flex;justify-content:space-between;gap:8px}
+  .chatList .pv{font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .chatList .cnt{background:var(--alert);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px}
+  .chatThread{display:flex;flex-direction:column;flex:1;min-height:0}
+  .chatMsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+  .msg{max-width:80%;padding:8px 11px;border-radius:14px;font-size:14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+  .msg.them{align-self:flex-start;background:var(--surface);border:1px solid var(--edge);border-bottom-left-radius:4px}
+  .msg.mine{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}
+  .msg small{display:block;font-size:10.5px;opacity:.7;margin-top:3px;text-align:right}
+  .msgDay{align-self:center;font-size:11.5px;color:var(--ink-2);margin:6px 0 2px}
+  .chatForm{display:flex;gap:8px;padding:10px;border-top:1px solid var(--edge);
+    padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .chatForm textarea{flex:1;resize:none;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--edge);border-radius:10px;min-height:44px}
+  .chatEmpty{padding:24px 16px;color:var(--ink-2);font-size:14px}
   .slot .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .chip{font-size:11px;font-weight:520;padding:2px 8px;border-radius:99px;color:#fff}
   .chip.cold{background:var(--cold)} .chip.hot{background:var(--hot)}
@@ -761,7 +794,8 @@
       <p>Bready mutfak — haftalık program · <span id="verTag" class="verChip"></span>
         <span id="cloudTag" class="cloudTag" hidden></span>
         <button id="btnLogout" class="cloudOut" hidden title="Çıkış yap">Çıkış yap</button>
-        <button id="presence" class="presence" hidden></button></p>
+        <button id="presence" class="presence" hidden></button>
+        <button id="btnChat" class="chatBtn" hidden>Mesajlar<span class="cnt" hidden></span></button></p>
     </div>
     <div class="langSeg" id="langSeg" role="group" aria-label="Dil / Language">
       <button data-lang="tr" aria-pressed="true">TR</button>
@@ -1037,6 +1071,24 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div class="chatWrap" id="chatWrap" hidden>
+  <aside class="chatPanel" role="dialog" aria-label="Mesajlar">
+    <header class="chatHead">
+      <button class="chatIcon" id="chatBack" hidden aria-label="Geri">‹</button>
+      <b id="chatTitle">Mesajlar</b>
+      <span id="chatSub" class="chatSub"></span>
+      <button class="chatIcon" id="chatClose" aria-label="Kapat">×</button>
+    </header>
+    <div id="chatList" class="chatList"></div>
+    <div id="chatThread" class="chatThread" hidden>
+      <div id="chatMsgs" class="chatMsgs"></div>
+      <form id="chatForm" class="chatForm">
+        <textarea id="chatInput" rows="2" maxlength="4000" placeholder="Mesaj yaz… (Enter gönderir)"></textarea>
+        <button class="act" type="submit">Gönder</button>
+      </form>
+    </div>
+  </aside>
+</div>
 <div class="askWrap" id="pasteWrap" hidden>
   <div class="askBox" role="dialog" aria-modal="true" aria-labelledby="pasteTitle" style="max-width:520px">
     <p id="pasteTitle" style="margin:0 0 8px"><b>Veriyi yapıştır</b><br>
@@ -1372,6 +1424,116 @@ async function presenceRefresh(){
     if(e){ n.textContent = seenTxt(e); n.className = isOnline(e) ? "onl" : "offl"; }
   });
 }
+
+// ---------- Mesajlaşma (admin ↔ ekip) ----------
+const chat = {
+  contacts: [], with: null, withName: "", timer: null, tTimer: null, lastUnread: null, ok: true,
+  esc(t){ return String(t).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); },
+  ad(c){ return c.name && c.name !== c.email ? c.name : (c.email||"").split("@")[0]; },
+  init(){
+    const b = document.getElementById("btnChat");
+    b.hidden = false;
+    b.onclick = ()=>this.open();
+    document.getElementById("chatClose").onclick = ()=>this.close();
+    document.getElementById("chatBack").onclick = ()=>this.showList();
+    document.getElementById("chatWrap").addEventListener("click", e=>{ if(e.target.id === "chatWrap") this.close(); });
+    const f = document.getElementById("chatForm"), inp = document.getElementById("chatInput");
+    f.addEventListener("submit", e=>{ e.preventDefault(); this.send(); });
+    inp.addEventListener("keydown", e=>{ if(e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); this.send(); } });
+    this.refresh();
+    this.timer = setInterval(()=>{ if(!document.hidden) this.refresh(); }, 15000);
+    document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) this.refresh(); });
+  },
+  async refresh(){
+    const {data, error} = await cloud.sb.rpc("chat_contacts");
+    if(ME.is_admin) presenceRefresh();
+    if(error){ this.ok = false; return; }
+    this.ok = true;
+    this.contacts = data || [];
+    const top = this.contacts.reduce((a,c)=>a + (Number(c.unread)||0), 0);
+    const cnt = document.querySelector("#btnChat .cnt");
+    cnt.hidden = !top; cnt.textContent = top;
+    document.title = (top ? `(${top}) ` : "") + "Auto Schedule — Bready Mutfak";
+    // yeni mesaj geldi ve o sohbet açık değil → bildir
+    if(this.lastUnread !== null && top > this.lastUnread){
+      const c = this.contacts.find(x => Number(x.unread) > 0 && !x.last_mine && x.email !== this.with);
+      if(c) toast(`${this.ad(c)}: ${String(c.last_body||"").slice(0,80)}`);
+    }
+    this.lastUnread = top;
+    if(!document.getElementById("chatWrap").hidden && !this.with) this.renderList();
+  },
+  open(){
+    document.getElementById("chatWrap").hidden = false;
+    if(!this.ok){ this.renderList(); return; }
+    // tek kişiyle yazışabiliyorsa (ör. Arina → Atakan) doğrudan aç
+    if(!ME.is_admin && this.contacts.length === 1) this.openThread(this.contacts[0]);
+    else this.showList();
+  },
+  close(){
+    document.getElementById("chatWrap").hidden = true;
+    this.with = null; clearInterval(this.tTimer);
+  },
+  showList(){
+    this.with = null; clearInterval(this.tTimer);
+    document.getElementById("chatThread").hidden = true;
+    document.getElementById("chatList").hidden = false;
+    document.getElementById("chatBack").hidden = true;
+    document.getElementById("chatTitle").textContent = "Mesajlar";
+    document.getElementById("chatSub").textContent = "";
+    this.renderList(); this.refresh();
+  },
+  renderList(){
+    const el = document.getElementById("chatList");
+    if(!this.ok){ el.innerHTML = `<p class="chatEmpty">Mesajlaşma henüz açık değil — Supabase'de 04_chat.sql çalıştırılmalı.</p>`; return; }
+    if(!this.contacts.length){ el.innerHTML = `<p class="chatEmpty">${ME.is_admin
+      ? "Yazışabileceğin kimse yok — Erişim sekmesinden birini ekle."
+      : "Yazışabileceğin bir yönetici yok."}</p>`; return; }
+    el.innerHTML = this.contacts.map((c,i)=>`<button data-i="${i}">
+      <div class="nm"><span>${this.esc(this.ad(c))}${isOnline(c) ? ' <span class="onl" style="font-size:12px">çevrimiçi</span>' : ""}</span>
+        ${Number(c.unread) ? `<span class="cnt">${c.unread}</span>` : ""}</div>
+      <div class="pv">${c.last_body ? (c.last_mine ? "Sen: " : "") + this.esc(c.last_body) : "Henüz mesaj yok"}</div></button>`).join("");
+    el.querySelectorAll("button").forEach(b=>b.onclick = ()=>this.openThread(this.contacts[+b.dataset.i]));
+  },
+  openThread(c){
+    this.with = c.email; this.withName = this.ad(c);
+    document.getElementById("chatList").hidden = true;
+    document.getElementById("chatThread").hidden = false;
+    document.getElementById("chatBack").hidden = !(ME.is_admin || this.contacts.length > 1);
+    document.getElementById("chatTitle").textContent = this.withName;
+    document.getElementById("chatSub").textContent = seenTxt(c);
+    document.getElementById("chatMsgs").innerHTML = `<p class="chatEmpty">Yükleniyor…</p>`;
+    this.loadThread(true);
+    clearInterval(this.tTimer);
+    this.tTimer = setInterval(()=>{ if(!document.hidden) this.loadThread(false); }, 4000);
+    setTimeout(()=>document.getElementById("chatInput").focus(), 50);
+  },
+  async loadThread(scroll){
+    const kim = this.with; if(!kim) return;
+    const {data, error} = await cloud.sb.rpc("chat_thread", {p_with: kim});
+    if(error || kim !== this.with) return;
+    const box = document.getElementById("chatMsgs");
+    const altta = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    const msgs = data || [];
+    let gun = "";
+    box.innerHTML = msgs.length ? msgs.map(m=>{
+      const d = new Date(m.at);
+      const g = d.toLocaleDateString("tr-TR", {weekday:"long", day:"numeric", month:"long"});
+      const ayr = g !== gun ? `<div class="msgDay">${g}</div>` : ""; gun = g;
+      const saat = d.toLocaleTimeString("tr-TR", {hour:"2-digit", minute:"2-digit"});
+      return ayr + `<div class="msg ${m.mine ? "mine" : "them"}">${this.esc(m.body)}<small>${saat}${m.mine && m.read ? " · okundu" : ""}</small></div>`;
+    }).join("") : `<p class="chatEmpty">Henüz mesaj yok. İlk mesajı yaz.</p>`;
+    if(scroll || altta) box.scrollTop = box.scrollHeight;
+    if(scroll) this.refresh();
+  },
+  async send(){
+    const inp = document.getElementById("chatInput"), t = inp.value.trim();
+    if(!t || !this.with) return;
+    inp.value = "";
+    const {error} = await cloud.sb.rpc("chat_send", {p_to: this.with, p_body: t});
+    if(error){ inp.value = t; toast("Gönderilemedi: " + error.message); return; }
+    this.loadThread(true);
+  }
+};
 
 // ---------- Erişim sayfası (sadece admin) ----------
 function accForm(e, yeni){
@@ -5869,6 +6031,8 @@ const I18N_EXACT = {
 "Çalışma tarzı":["Work habits"],
 "Çalışma tarzı payı (%)":["Work-habits share (%)"],
 "Çıkış yap":["Log out"],
+"Mesajlar":["Messages"],
+"Gönder":["Send"],
 "Yapıştırarak yükle":["Load by pasting"],
 "Yükle":["Load"],
 "— puanlanmadı":["— not rated"],
@@ -6652,6 +6816,7 @@ async function boot(){
   ensureAvail();
   applyPerms();
   if(cloud.on && ME.is_admin) presenceRefresh();
+  if(cloud.on) chat.init();
   if(migrated && canGenerate()){ generate(1); await save(); }
   if(!Object.keys(S.schedule||{}).length && canGenerate()) generate(1);
   document.getElementById("weekLabel").value = S.week || "";
