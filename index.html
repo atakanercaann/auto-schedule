@@ -1303,6 +1303,8 @@ const cloud = {
           <button type="button" onclick="location.reload()">Başka hesapla gir</button></form></div>`;
         return new Promise(()=>{});
       }
+      console.error("Bulut yüklenemedi:", e);
+      ME = {is_admin:true, perms:{}};   // bulut yoksa bu cihazda tam yetkili çalış (eski davranış)
       this.on = false; this.tag("☁ bağlanamadı — bu cihazda kaydediliyor", "err"); return local;
     }
     let synced = false;
