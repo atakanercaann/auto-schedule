@@ -552,12 +552,7 @@
   @media (max-width:1180px){
     .week{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
-  @media (hover:none){
-    nav.tabs:hover{width:var(--rail-w);box-shadow:none}
-    nav.tabs:hover button span{opacity:0}
-    nav.tabs.pinned{width:var(--rail-open)}
-    nav.tabs.pinned button span{opacity:1;transform:none}
-  }
+  /* (eski sol menünün dokunmatik kuralı kaldırıldı: iPad'de dokununca sekme çubuğunu sıfır genişliğe indiriyordu) */
   @media (max-width:980px){
     .week{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
