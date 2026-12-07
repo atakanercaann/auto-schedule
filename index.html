@@ -1876,6 +1876,17 @@ function applyDataFixes(){
     if(mx){ mx.prefer = true; mx.text = "Kapanış çifti mümkünse bir kadın bir erkek olsun — kapanabilecek kadın yoksa iki erkek olabilir"; }
     S.fixes.mixedPrefer = true;
   }
+  if(!S.fixes.jacksonSaucier && can("rules","edit")){
+    // Jackson müsaitse Pazartesi ve Cuma Saucier / Prep'te
+    const var_ = (S.directives||[]).some(d => d.type === "lock" && d.staff === "jackson" && d.shift === "MD");
+    if(byId("jackson") && !var_){
+      S.directives = S.directives || [];
+      S.directives.push({id:"d_jackson_saucier", type:"lock", active:true, staff:"jackson",
+        days:["mon","fri"], shift:"MD", ifAvail:true,
+        text:"Jackson müsaitse Pazartesi ve Cuma Saucier / Prep (09:00–17:00) şiftinde"});
+    }
+    S.fixes.jacksonSaucier = true;
+  }
   if(!S.fixes.arinaNoClose){
     const ar = byId("arina");
     if(ar){ ar.noClose = true; ar.maxCloses = 0; }
@@ -2129,10 +2140,8 @@ function buildSchedule(shuffleSeed){
       if(!(S.req[dk]||[]).includes(dv.shift)) return;
       // Kilit müsaitliği ezmez: kişi o gün OFF ise slot normal akışta doldurulur
       // ve kontrollerde kırmızı uyarı çıkar.
-      if(((S.avail[p.id]||{})[dk]) === "off") return;
-      if(isFlexOff(p.id, dk)) return;
-      if((p.fixedOff||[]).includes(dk)) return;
       const sh = shift(dv.shift); if(!sh) return;
+      if(!lockAvailOk(p, dk, sh, dv)) return;
       const di = DAYS.findIndex(x=>x.k===dk);
       sched[dk][dv.shift] = p.id;
       locked[dk + "|" + dv.shift] = p.id;
@@ -2603,6 +2612,12 @@ function renderGapBanner(){
 }
 // Boşluk kaçınılmazsa açılış/kapanış değil Saucier/Prep boş kalsın:
 // aynı gün Saucier/Prep'teki kişi boş açılışa/kapanışa uygunsa oraya taşınır.
+// Bir slot, içindeki kişiye kalıcı kuralla (kilit) sabitlenmişse sonradan taşınmaz
+function slotLocked(dk, sid){
+  const pid = (S.schedule[dk]||{})[sid]; if(!pid) return false;
+  return activeDirectives("lock").some(dv => dv.staff === pid && dv.shift === sid &&
+    (dv.days || DAYS.map(x=>x.k)).includes(dk));
+}
 function preferEmptyPrep(){
   DAYS.forEach(d=>{
     const day = S.schedule[d.k] || {};
@@ -2613,7 +2628,7 @@ function preferEmptyPrep(){
         .sort((a,b)=>slotPrio(shift(b)) - slotPrio(shift(a)));
       for(const bosSid of bosOlanlar){
         const bs = shift(bosSid);
-        const dolu = Object.keys(day).filter(k => day[k] && shift(k) &&
+        const dolu = Object.keys(day).filter(k => day[k] && shift(k) && !slotLocked(d.k, k) &&
           (shift(k).role||"cook") === (bs.role||"cook") && slotPrio(shift(k)) < slotPrio(bs))
           .sort((a,b)=>slotPrio(shift(a)) - slotPrio(shift(b)));
         for(const kaynak of dolu){
@@ -2673,7 +2688,8 @@ function preferMixedClose(){
     const a = byId(day[kap[0]]), b = byId(day[kap[1]]);
     if(!a || !b || !a.gender || a.gender !== b.gender) return;
     for(const kSid of kap){
-      const adaylar = Object.keys(day).filter(k => asci(k) && !kap.includes(k) &&
+      if(slotLocked(d.k, kSid)) continue;
+      const adaylar = Object.keys(day).filter(k => asci(k) && !kap.includes(k) && !slotLocked(d.k, k) &&
         byId(day[k]) && byId(day[k]).gender && byId(day[k]).gender !== a.gender);
       for(const oSid of adaylar){
         const yeni = day[oSid], eski = day[kSid];
@@ -2725,8 +2741,8 @@ function completeSchedule(budgetMs, hint, maxSkip){
     const p = byId(dv.staff); if(!p) return;
     (dv.days || DAYS.map(x=>x.k)).forEach(dk=>{
       if(!(S.req[dk]||[]).includes(dv.shift)) return;
-      if(((S.avail[p.id]||{})[dk]) === "off" || isFlexOff(p.id, dk) || (p.fixedOff||[]).includes(dk)) return;
       const sh = shift(dv.shift); if(!sh) return;
+      if(!lockAvailOk(p, dk, sh, dv)) return;
       const di = DAYS.findIndex(x=>x.k === dk);
       place(p, DAYS[di], di, sh); fixed[dk + "|" + dv.shift] = 1;
     });
@@ -2955,6 +2971,18 @@ function availDays(p){
   }).map(d=>d.k);
 }
 
+// "Müsaitse" kilitleri için: OFF, esnek/sabit off, sadece sabah/akşam ve çıkış saati
+function lockAvailOk(p, dk, sh, dv){
+  const a = (S.avail[p.id]||{})[dk] || "ok";
+  if(a === "off" || isFlexOff(p.id, dk) || (p.fixedOff||[]).includes(dk)) return false;
+  if(dv && dv.ifAvail){
+    if(a === "am" && !isMorning(sh)) return false;
+    if(a === "pm" && isMorning(sh)) return false;
+    const lastOut = latestFor(p.id, dk);
+    if(lastOut && mins(effTimes(sh, p.id, dk).end) > mins(lastOut)) return false;
+  }
+  return true;
+}
 function blockReason(p, d, sh, ctx){
   const role = sh.role || "cook";
   if(isSupport(p.id) && !(ctx.backup && isBackup(p.id))) return "destek rolü — line şifti almaz";
@@ -3453,7 +3481,8 @@ function checks(){
   activeDirectives("lock").forEach(dv=>{
     const p = byId(dv.staff); if(!p) return;
     const wrong = (dv.days||[]).filter(dk => (S.req[dk]||[]).includes(dv.shift)
-      && (S.schedule[dk]||{})[dv.shift] !== dv.staff);
+      && (S.schedule[dk]||{})[dv.shift] !== dv.staff
+      && !(dv.ifAvail && shift(dv.shift) && !lockAvailOk(p, dk, shift(dv.shift), dv)));
     if(!wrong.length) out.push({lvl:"ok", msg:`Sabit: ${dv.text}`});
     else out.push({lvl:"bad", msg:`Sabit kural bozuldu — ${dv.text}. Uymayan gün(ler): ` +
       wrong.map(dayName).join(", ") + ". Elle değiştirdiysen geri al ya da kuralı Ayarlar'dan kapat."});
