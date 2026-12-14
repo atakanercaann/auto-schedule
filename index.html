@@ -1679,7 +1679,7 @@ function defaultState(){
       {id:"d_mixed_close", type:"mixedClose", active:true,
        prefer:true, text:"Kapanış çifti mümkünse bir kadın bir erkek olsun — kapanabilecek kadın yoksa iki erkek olabilir"},
       {id:"d_gun_denge", type:"dayBalance", active:true, weight:40,
-       text:"Günler overall puanına göre dengelensin — zayıflar aynı güne yığılmasın"}
+       text:"Her günün kadro ortalaması olabildiğince yüksek olsun — iki acemi aynı saatlerde birlikte çalışmasın"}
     ],   // kalıcı kurallar — her üretimde uygulanır
     closeGroup: [],  // kapanış eşitliği kaldırıldı — dağılımı kurallar ve kişi limitleri belirler
     week: "",                   // hafta etiketi
@@ -1875,6 +1875,11 @@ function applyDataFixes(){
     const mx = (S.directives||[]).find(d=>d.type === "mixedClose");
     if(mx){ mx.prefer = true; mx.text = "Kapanış çifti mümkünse bir kadın bir erkek olsun — kapanabilecek kadın yoksa iki erkek olabilir"; }
     S.fixes.mixedPrefer = true;
+  }
+  if(!S.fixes.gunGuc && can("rules","edit")){
+    const g = (S.directives||[]).find(d => d.type === "dayBalance");
+    if(g) g.text = "Her günün kadro ortalaması olabildiğince yüksek olsun — iki acemi aynı saatlerde birlikte çalışmasın";
+    S.fixes.gunGuc = true;
   }
   if(!S.fixes.jacksonSaucier && can("rules","edit")){
     // Jackson müsaitse Pazartesi ve Cuma Saucier / Prep'te
@@ -2525,15 +2530,13 @@ function penalty(){
     const cap = Number(dv.count)||0;
     (dv.staff||[]).forEach(id=>{ p += Math.max(0, t.perStaff[id].closes - cap) * 20; });
   });
-  // Gün dengesi: her günün ortalama overall'ı birbirine yakın olsun,
-  // yani zayıf puanlılar aynı güne yığılmasın.
+  // Günlük kadro gücü: her günün ortalama overall'ı olabildiğince yüksek olsun.
+  // Ceza 5'ten uzaklığın karesi: düşük gün yüksek günden çok daha pahalı,
+  // yani önce en zayıf gün yükseltilir, sonra hepsi.
   const db = activeDirectives("dayBalance")[0];
   if(db){
     const guc = DAYS.map(d=>dayStrength(d.k)).filter(v => v !== null);
-    if(guc.length > 1){
-      const ort = guc.reduce((a,b)=>a+b, 0) / guc.length;
-      p += guc.reduce((a,v)=>a + Math.pow(v - ort, 2), 0) * (Number(db.weight) || 40);
-    }
+    p += guc.reduce((a,v)=>a + Math.pow(5 - v, 2), 0) * (Number(db.weight) || 40);
   }
   return p;
 }
@@ -2983,6 +2986,29 @@ function lockAvailOk(p, dk, sh, dv){
   }
   return true;
 }
+// Acemi: "yanında mentor gerekir" işaretli ya da overall'ı eşiğin altında olan aşçı
+function acemiEsik(){ const v = Number(S.acemiEsik); return isFinite(v) && v > 0 ? v : 2.5; }
+function isAcemi(p){
+  if(!p || (p.type||"cook") !== "cook" || isSupport(p.id)) return false;
+  return !!p.needsMentor || overall(p) < acemiEsik();
+}
+// İki şift aynı gün en az 3 saat çakışıyorsa "birlikte" çalışıyorlar sayılır
+function shiftsTogether(a, b, dk, pa, pb){
+  const ta = effTimes(a, pa, dk), tb = effTimes(b, pb, dk);
+  const bas = Math.max(mins(ta.start), mins(tb.start)), bit = Math.min(mins(ta.end), mins(tb.end));
+  return bit - bas >= 180;
+}
+// O gün p ile birlikte çalışan başka bir acemi var mı (varsa adı)
+function acemiPartner(p, dk, sh, sched){
+  const day = (sched||{})[dk] || {};
+  for(const k of Object.keys(day)){
+    const oid = day[k]; if(!oid || oid === p.id || k === sh.id) continue;
+    const s2 = shift(k), o = byId(oid);
+    if(!s2 || (s2.role||"cook") !== "cook" || !isAcemi(o)) continue;
+    if(shiftsTogether(sh, s2, dk, p.id, oid)) return o.name;
+  }
+  return null;
+}
 function blockReason(p, d, sh, ctx){
   const role = sh.role || "cook";
   if(isSupport(p.id) && !(ctx.backup && isBackup(p.id))) return "destek rolü — line şifti almaz";
@@ -3082,6 +3108,11 @@ function blockReason(p, d, sh, ctx){
       if(p.needsMentor && pp && !pp.mentor && !pp.coverTrainee) return "yanında mentor yok";
     }
   }
+  // İki acemi aynı saatlerde birlikte çalışmaz (açılış, gündüz, kapanış)
+  if(role === "cook" && isAcemi(p) && ctx.sched && activeDirectives("dayBalance").length){
+    const ort = acemiPartner(p, d.k, sh, ctx.sched);
+    if(ort) return `acemi — ${ort} ile aynı saatlerde (iki acemi birlikte olmaz)`;
+  }
   if(role === "cook" && sh.kind === "open" && isWeekend(d.k) && sh.station !== "sand"){
     if(Math.max(skv(p,"cold"), skv(p,"hot")) < 4) return "hafta sonu açılışı için yeterli değil";
   }
@@ -3117,14 +3148,12 @@ function score(p, d, sh, ctx){
   // ama günleri boş kalmasın: hafta içi diğer şiftlerde de öncelik
   if(!isWeekend(d.k) && disGrup && sh.kind !== "close") s += 8;
 
-  // Gün dengesi: o güne kadar yerleşenlerin ortalaması düşükse güçlü kişi,
-  // yüksekse gelişmekte olan kişi öne geçsin — iyi ile zayıf eşleşsin.
+  // Günlük ortalama yüksek olsun: güçlü kişi öne geçer; o güne kadar
+  // yerleşenlerin ortalaması düşükse bu çekim daha da güçlü olur.
   if(activeDirectives("dayBalance").length && (p.type||"cook") === "cook"){
-    const bugun = ctx.assignedToday.map(id=>overall(byId(id))).filter(v=>v>0);
-    if(bugun.length){
-      const ort = bugun.reduce((a,b)=>a+b, 0) / bugun.length;
-      s += (overall(p) - ort) * (ort < 3 ? 3 : -1.5);
-    }
+    const bugun = ctx.assignedToday.map(id=>byId(id)).filter(x=>x && (x.type||"cook")==="cook").map(overall).filter(v=>v>0);
+    const ort = bugun.length ? bugun.reduce((a,b)=>a+b, 0) / bugun.length : 3;
+    s += (overall(p) - 3) * (ort < 3 ? 6 : 4);
   }
 
   // Kadın-erkek "mümkünse": aynı cinsiyetten kapanış çifti cezalı
@@ -3557,6 +3586,16 @@ function checks(){
       out.push({lvl:"bad", msg:`${d.name} kapanışında flattop temizleyebilen kimse yok.`});
     if(closers.length===2 && closers.every(p=>p && p.needsMentor))
       out.push({lvl:"bad", msg:`${d.name} kapanışında iki acemi birlikte — yanına mentor koy.`});
+    if(activeDirectives("dayBalance").length){
+      const ciftler = new Set();
+      Object.keys(day).forEach(k=>{
+        const p = byId(day[k]), sh = shift(k);
+        if(!p || !sh || (sh.role||"cook") !== "cook" || !isAcemi(p)) return;
+        const ort = acemiPartner(p, d.k, sh, S.schedule);
+        if(ort) ciftler.add([p.name, ort].sort().join(" + "));
+      });
+      ciftler.forEach(c=>out.push({lvl:"bad", msg:`${d.name}: iki acemi aynı saatlerde — ${c}. Birinin yerine deneyimli birini koy.`}));
+    }
   });
 
   // kapanış → ertesi gün off
@@ -3849,14 +3888,14 @@ function renderChecks(){
     const dk = Object.keys(guc);
     if(dk.length > 1){
       const ort = dk.reduce((a,k)=>a + guc[k], 0) / dk.length;
-      const zayif = dk.filter(k => ort - guc[k] >= 0.5);
+      const zayif = dk.filter(k => ort - guc[k] >= 0.5 || guc[k] < acemiEsik() + 0.3);
       if(zayif.length){
         list.push({lvl:"warn", msg:"Kadro gücü dengesiz: " +
           zayif.map(k=>`${DAYS.find(x=>x.k===k).name} ⌀${guc[k].toFixed(1)}`).join(", ") +
           ` (hafta ortalaması ⌀${ort.toFixed(1)})`});
         issues++;
       } else {
-        list.push({lvl:"ok", msg:`Günler dengeli — kadro gücü ⌀${ort.toFixed(1)}, en düşük gün ⌀${Math.min(...dk.map(k=>guc[k])).toFixed(1)}`});
+        list.push({lvl:"ok", msg:`Günlük kadro gücü ⌀${ort.toFixed(1)}, en zayıf gün ⌀${Math.min(...dk.map(k=>guc[k])).toFixed(1)} — iki acemi aynı saatlerde yok`});
       }
     }
   }
@@ -4272,10 +4311,17 @@ function renderSetup(){
   if(wb){
     const w = skillWeights();
     wb.innerHTML = `<div><label class="f">Çalışma tarzı payı (%)</label>
-        <input type="number" id="softShareIn" min="0" max="100" step="5" value="${softShare()}"></div>` +
+        <input type="number" id="softShareIn" min="0" max="100" step="5" value="${softShare()}"></div>
+      <div><label class="f">Acemi sınırı (overall bunun altı)</label>
+        <input type="number" id="acemiIn" min="1" max="5" step="0.1" value="${acemiEsik()}"></div>` +
       SKILLS.filter(x=>x.k !== "dish").map(x=>
       `<div><label class="f">${x.label}${x.soft ? " (ağırlık, kendi içinde)" : ""}</label>
         <input type="number" data-sw="${x.k}" min="0" max="5" step="1" value="${w[x.k]}"></div>`).join("");
+    const aci = document.getElementById("acemiIn");
+    if(aci) aci.addEventListener("change", ()=>{
+      S.acemiEsik = Math.max(1, Math.min(5, Number(aci.value) || 2.5));
+      renderSetup(); renderTeam(); renderAll(); save();
+    });
     const ssi = document.getElementById("softShareIn");
     if(ssi) ssi.addEventListener("change", ()=>{
       S.softShare = Math.max(0, Math.min(100, Number(ssi.value) || 0));
@@ -6799,6 +6845,7 @@ async function boot(){
       }
       if(saved.lang) fresh.lang = saved.lang;
       if(saved.softShare !== undefined) fresh.softShare = saved.softShare;
+      if(saved.acemiEsik !== undefined) fresh.acemiEsik = saved.acemiEsik;
       if(saved.fixes) fresh.fixes = saved.fixes;
       if(saved.skillWeights) fresh.skillWeights = saved.skillWeights;
       if(saved.kitchen) fresh.kitchen = saved.kitchen;
