@@ -1679,7 +1679,7 @@ function defaultState(){
       {id:"d_mixed_close", type:"mixedClose", active:true,
        prefer:true, text:"Kapanış çifti mümkünse bir kadın bir erkek olsun — kapanabilecek kadın yoksa iki erkek olabilir"},
       {id:"d_gun_denge", type:"dayBalance", active:true, weight:40,
-       text:"Her günün kadro ortalaması olabildiğince yüksek olsun — iki acemi aynı saatlerde birlikte çalışmasın"}
+       text:"Her şiftte bir deneyimli + bir gelişen olsun, gelişen yanında öğrensin — iki acemi birlikte çalışmasın"}
     ],   // kalıcı kurallar — her üretimde uygulanır
     closeGroup: [],  // kapanış eşitliği kaldırıldı — dağılımı kurallar ve kişi limitleri belirler
     week: "",                   // hafta etiketi
@@ -1882,8 +1882,13 @@ function applyDataFixes(){
     let g = S.directives.find(d => d.type === "dayBalance");
     if(!g){ g = {id:"d_gun_denge", type:"dayBalance", weight:40}; S.directives.push(g); }
     g.active = true; g.weight = Number(g.weight) || 40;
-    g.text = "Her günün kadro ortalaması olabildiğince yüksek olsun — iki acemi aynı saatlerde birlikte çalışmasın";
+    g.text = "Her şiftte bir deneyimli + bir gelişen olsun, gelişen yanında öğrensin — iki acemi birlikte çalışmasın";
     S.fixes.gunGuc = true; S.fixes.gunGuc2 = true;
+  }
+  if(!S.fixes.eslesme && can("rules","edit")){
+    const g = (S.directives||[]).find(d => d.type === "dayBalance");
+    if(g) g.text = "Her şiftte bir deneyimli + bir gelişen olsun, gelişen yanında öğrensin — iki acemi birlikte çalışmasın";
+    S.fixes.eslesme = true;
   }
   if(!S.fixes.jacksonSaucier && can("rules","edit")){
     // Jackson müsaitse Pazartesi ve Cuma Saucier / Prep'te
@@ -1917,7 +1922,7 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
-const BUILD = "15 Ara";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
+const BUILD = "15 Ara b";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
@@ -2535,15 +2540,46 @@ function penalty(){
     const cap = Number(dv.count)||0;
     (dv.staff||[]).forEach(id=>{ p += Math.max(0, t.perStaff[id].closes - cap) * 20; });
   });
-  // Günlük kadro gücü: her günün ortalama overall'ı olabildiğince yüksek olsun.
-  // Ceza 5'ten uzaklığın karesi: düşük gün yüksek günden çok daha pahalı,
-  // yani önce en zayıf gün yükseltilir, sonra hepsi.
+  // Eşleşme: her şiftte bir deneyimli + bir gelişen. Gelişen deneyimlinin
+  // yanında öğrensin, günler de birbirine yakın güçte olsun.
   const db = activeDirectives("dayBalance")[0];
   if(db){
+    const w = Number(db.weight) || 40;
     const guc = DAYS.map(d=>dayStrength(d.k)).filter(v => v !== null);
-    p += guc.reduce((a,v)=>a + Math.pow(5 - v, 2), 0) * (Number(db.weight) || 40);
+    if(guc.length > 1){
+      const ort = guc.reduce((a,b)=>a+b, 0) / guc.length;
+      p += guc.reduce((a,v)=>a + Math.pow(v - ort, 2), 0) * w;     // zayıflar aynı güne yığılmasın
+    }
+    const e = pairStats(S.schedule);
+    p += e.ikiDeneyimli * w * 0.3;    // acemi verilebilecekken iki deneyimli yan yana: öğretme fırsatı kaçtı
+    p -= e.ogrenme * w * 0.15;        // acemi, deneyimlinin yanında: iyi
   }
   return p;
+}
+
+// Eşleşme sayımı: acemi deneyimlinin yanında kaç şiftte, kaç yerde iki deneyimli
+// yan yana (o gün boşta, yanına konabilecek bir acemi varken)
+function pairStats(sched){
+  let ogrenme = 0, ikiDeneyimli = 0, ikiAcemi = 0;
+  DAYS.forEach(d=>{
+    const day = (sched||{})[d.k] || {};
+    const calisan = new Set(Object.values(day).filter(Boolean));
+    const bostaAcemi = S.staff.some(x => isAcemi(x) && !calisan.has(x.id) &&
+      (((S.avail[x.id]||{})[d.k]) || "ok") !== "off");
+    const ks = Object.keys(day).filter(k => day[k] && shift(k) && (shift(k).role||"cook") === "cook" && !isSupport(day[k]));
+    ks.forEach(k=>{
+      const p = byId(day[k]); if(!p) return;
+      const yan = togetherWith(p.id, d.k, shift(k), sched);
+      if(isAcemi(p) && yan.some(o => !isAcemi(o))) ogrenme++;
+    });
+    for(let i=0;i<ks.length;i++) for(let j=i+1;j<ks.length;j++){
+      const a = byId(day[ks[i]]), b = byId(day[ks[j]]);
+      if(!a || !b || !shiftsTogether(shift(ks[i]), shift(ks[j]), d.k, a.id, b.id)) continue;
+      if(isAcemi(a) && isAcemi(b)) ikiAcemi++;
+      else if(!isAcemi(a) && !isAcemi(b) && bostaAcemi) ikiDeneyimli++;
+    }
+  });
+  return {ogrenme, ikiDeneyimli, ikiAcemi};
 }
 
 // ---------- Boşluksuz tamamlama ----------
@@ -3003,6 +3039,17 @@ function shiftsTogether(a, b, dk, pa, pb){
   const bas = Math.max(mins(ta.start), mins(tb.start)), bit = Math.min(mins(ta.end), mins(tb.end));
   return bit - bas >= 180;
 }
+// O gün p ile aynı saatlerde (≥3 sa) çalışan diğer aşçılar
+function togetherWith(pid, dk, sh, sched){
+  const day = (sched||{})[dk] || {}, out = [];
+  Object.keys(day).forEach(k=>{
+    const oid = day[k]; if(!oid || oid === pid || k === sh.id) return;
+    const s2 = shift(k), o = byId(oid);
+    if(!s2 || !o || (s2.role||"cook") !== "cook" || isSupport(oid)) return;
+    if(shiftsTogether(sh, s2, dk, pid, oid)) out.push(o);
+  });
+  return out;
+}
 // O gün p ile birlikte çalışan başka bir acemi var mı (varsa adı)
 function acemiPartner(p, dk, sh, sched){
   const day = (sched||{})[dk] || {};
@@ -3153,12 +3200,16 @@ function score(p, d, sh, ctx){
   // ama günleri boş kalmasın: hafta içi diğer şiftlerde de öncelik
   if(!isWeekend(d.k) && disGrup && sh.kind !== "close") s += 8;
 
-  // Günlük ortalama yüksek olsun: güçlü kişi öne geçer; o güne kadar
-  // yerleşenlerin ortalaması düşükse bu çekim daha da güçlü olur.
-  if(activeDirectives("dayBalance").length && (p.type||"cook") === "cook"){
-    const bugun = ctx.assignedToday.map(id=>byId(id)).filter(x=>x && (x.type||"cook")==="cook").map(overall).filter(v=>v>0);
-    const ort = bugun.length ? bugun.reduce((a,b)=>a+b, 0) / bugun.length : 3;
-    s += (overall(p) - 3) * (ort < 3 ? 6 : 4);
+  // Eşleşme: bir deneyimli + bir gelişen. Yanında acemi varsa deneyimli,
+  // yanında deneyimli varsa acemi öne geçer; iki deneyimli yan yana az puan alır.
+  if(activeDirectives("dayBalance").length && (p.type||"cook") === "cook" && ctx.sched){
+    const yan = togetherWith(p.id, d.k, sh, ctx.sched);
+    const ben = isAcemi(p);
+    if(yan.length){
+      if(ben && yan.some(o => !isAcemi(o))) s += 14;           // deneyimlinin yanında öğrenir
+      if(!ben && yan.some(o => isAcemi(o))) s += 14;           // acemiye eşlik eder
+      if(!ben && yan.every(o => !isAcemi(o))) s -= 6;          // iki deneyimli: fırsat kaçıyor
+    }
   }
 
   // Kadın-erkek "mümkünse": aynı cinsiyetten kapanış çifti cezalı
@@ -3893,14 +3944,17 @@ function renderChecks(){
     const dk = Object.keys(guc);
     if(dk.length > 1){
       const ort = dk.reduce((a,k)=>a + guc[k], 0) / dk.length;
-      const zayif = dk.filter(k => ort - guc[k] >= 0.5 || guc[k] < acemiEsik() + 0.3);
+      const zayif = dk.filter(k => ort - guc[k] >= 0.5);
       if(zayif.length){
         list.push({lvl:"warn", msg:"Kadro gücü dengesiz: " +
           zayif.map(k=>`${DAYS.find(x=>x.k===k).name} ⌀${guc[k].toFixed(1)}`).join(", ") +
           ` (hafta ortalaması ⌀${ort.toFixed(1)})`});
         issues++;
       } else {
-        list.push({lvl:"ok", msg:`Günlük kadro gücü ⌀${ort.toFixed(1)}, en zayıf gün ⌀${Math.min(...dk.map(k=>guc[k])).toFixed(1)} — iki acemi aynı saatlerde yok`});
+        const e = pairStats(S.schedule);
+        list.push({lvl:"ok", msg:`Eşleşme: ${e.ogrenme} şiftte acemi deneyimlinin yanında` +
+          (e.ikiDeneyimli ? ` · ${e.ikiDeneyimli} yerde iki deneyimli yan yana (acemiye yer açılabilir)` : "") +
+          ` · kadro gücü ⌀${ort.toFixed(1)}, en zayıf gün ⌀${Math.min(...dk.map(k=>guc[k])).toFixed(1)}`});
       }
     }
   }
