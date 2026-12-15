@@ -1876,10 +1876,14 @@ function applyDataFixes(){
     if(mx){ mx.prefer = true; mx.text = "Kapanış çifti mümkünse bir kadın bir erkek olsun — kapanabilecek kadın yoksa iki erkek olabilir"; }
     S.fixes.mixedPrefer = true;
   }
-  if(!S.fixes.gunGuc && can("rules","edit")){
-    const g = (S.directives||[]).find(d => d.type === "dayBalance");
-    if(g) g.text = "Her günün kadro ortalaması olabildiğince yüksek olsun — iki acemi aynı saatlerde birlikte çalışmasın";
-    S.fixes.gunGuc = true;
+  if(!S.fixes.gunGuc2 && can("rules","edit")){
+    // Günlük kadro gücü kuralı: yoksa eklenir, kapalıysa açılır (yeni davranış buna bağlı)
+    S.directives = S.directives || [];
+    let g = S.directives.find(d => d.type === "dayBalance");
+    if(!g){ g = {id:"d_gun_denge", type:"dayBalance", weight:40}; S.directives.push(g); }
+    g.active = true; g.weight = Number(g.weight) || 40;
+    g.text = "Her günün kadro ortalaması olabildiğince yüksek olsun — iki acemi aynı saatlerde birlikte çalışmasın";
+    S.fixes.gunGuc = true; S.fixes.gunGuc2 = true;
   }
   if(!S.fixes.jacksonSaucier && can("rules","edit")){
     // Jackson müsaitse Pazartesi ve Cuma Saucier / Prep'te
@@ -1913,6 +1917,7 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
+const BUILD = "15 Ara";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
@@ -6903,7 +6908,7 @@ async function boot(){
   if(S.lang && S.lang !== "tr") setLang(S.lang);
   renderTol();
   const vt = document.getElementById("verTag");
-  if(vt) vt.textContent = "sürüm " + RULES_VERSION;
+  if(vt){ vt.textContent = "sürüm " + RULES_VERSION + " · " + BUILD; vt.title = "Yayın: " + BUILD; }
   const vi = document.getElementById("verInfo");
   if(vi) vi.textContent = `Kural sürümü ${RULES_VERSION}. Müsaitlik: TÜM GÜN → OFF → SABAH → AKŞAM. ` +
     `Sabah = 17:00'ye kadar biten şiftler.` + (migrated ? " Bu açılışta kurallar güncellendi." : "");
