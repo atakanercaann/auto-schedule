@@ -1920,6 +1920,21 @@ function applyDataFixes(){
     }
     S.fixes.saucierSplit = true;
   }
+  if(!S.fixes.haftaSonuAcilis && can("rules","edit")){
+    // Cumartesi–Pazar açılış: Arina (cold) + Kingsley (hot), müsaitlerse
+    S.directives = S.directives || [];
+    const ekle = (id, staff, shift, text)=>{
+      if(!byId(staff)) return;
+      // aynı kişi + şift için hafta sonu kuralı varsa (kapalı olsa bile) onu aç
+      const var_ = S.directives.find(d => d.type === "lock" && d.staff === staff && d.shift === shift &&
+         (d.days||[]).includes("sat") && (d.days||[]).includes("sun"));
+      if(var_){ var_.active = true; var_.ifAvail = true; var_.text = text; return; }
+      S.directives.push({id, type:"lock", active:true, staff, days:["sat","sun"], shift, ifAvail:true, text});
+    };
+    ekle("d_arina_hs_acilis", "arina", "O1", "Arina müsaitse Cumartesi ve Pazar Açılış 1'de (cold line)");
+    ekle("d_kingsley_hs_acilis", "kingsley", "O2", "Kingsley müsaitse Cumartesi ve Pazar Açılış 2'de (hot line)");
+    S.fixes.haftaSonuAcilis = true;
+  }
   if(!S.fixes.arinaNoClose){
     const ar = byId("arina");
     if(ar){ ar.noClose = true; ar.maxCloses = 0; }
@@ -1941,7 +1956,7 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
-const BUILD = "15 Ara d";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
+const BUILD = "15 Ara f";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
@@ -2549,8 +2564,10 @@ function flexCombos(){
 
 function penalty(){
   let p = 0;
+  // Boş slot: Cuma–Pazar (yoğun günler) daha pahalı, boşluk kalacaksa hafta içine kaysın
+  const yogunCeza = activeDirectives("dayBalance").length ? 140 : 100;
   DAYS.forEach(d=>(S.req[d.k]||[]).forEach(sid=>{
-    if(!(S.schedule[d.k]||{})[sid]) p += 100;
+    if(!(S.schedule[d.k]||{})[sid]) p += isPeakDay(d.k) ? yogunCeza : 100;
   }));
   const t = totals();
   const ft = fullHourTargets();
