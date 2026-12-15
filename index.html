@@ -979,7 +979,8 @@
   <!-- ================= TEAM ================= -->
   <section class="panel" id="tab-team" hidden>
     <p class="hint">Beceri skalası: <b>1</b> hiç · <b>2</b> öğreniyor · <b>3</b> average · <b>4</b> güçlü · <b>5</b> çok güçlü. Motor bu skorlara göre istasyon dağıtıyor.</p>
-    <div class="toolbar"><button class="act ghost" id="btnAddStaff">Kişi ekle</button>
+    <div class="toolbar"><button class="act ghost" id="btnAddStaff">Line cook ekle</button>
+      <button class="act ghost" id="btnAddDish">Bulaşıkçı ekle</button>
       <button class="act" id="btnSkillPdf">Skill raporu (PDF)</button></div>
     <div id="team"></div>
   </section>
@@ -1974,7 +1975,7 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
-const BUILD = "15 Ara h";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
+const BUILD = "15 Ara i";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
@@ -5290,6 +5291,19 @@ document.getElementById("btnAddStaff").addEventListener("click", ()=>{
     earliest:"06:00", fixedStart:"06:00"});
   ensureAvail(); renderTeam(); renderAll(); save();
 });
+document.getElementById("btnAddDish").addEventListener("click", ()=>{
+  const id = "p" + Date.now();
+  S.staff.push({id, name:"Yeni bulaşıkçı", role:"Dishwasher", type:"dish", wage:17.50, paid:true, early:false,
+    earliest:"07:00", weekends:true, maxDays:5, maxHours:40, maxCloses:3, closeDays:null, flattop:false,
+    mentor:false, needsMentor:false, closeThenOff:false, fixedOff:[],
+    skills:{cold:1,hot:1,fin:1,sand:1,sau:1,close:1,dish:3}, tasks:"", train:""});
+  ensureAvail(); renderTeam(); renderAll(); save();
+  // yeni kartı göster ve ismine odaklan
+  setTimeout(()=>{
+    const ad = [...document.querySelectorAll('#team input[data-f="name"]')].filter(i => i.value === "Yeni bulaşıkçı").pop();
+    if(ad){ ad.scrollIntoView({behavior:"smooth", block:"center"}); ad.focus(); ad.select(); }
+  }, 60);
+});
 document.getElementById("btnResetRules")?.addEventListener("click", async ()=>{
   if(!await ask("Kurallar, şift saatleri ve personel kural işaretleri varsayılana dönecek.\nMüsaitlik, satış ve geçmiş korunur.")) return;
   const fresh = defaultState();
@@ -6202,6 +6216,8 @@ const I18N_EXACT = {
 "OFF":["OFF"],
 // --- ekip ---
 "Kişi ekle":["Add person"],
+"Line cook ekle":["Add line cook"],
+"Bulaşıkçı ekle":["Add dishwasher"],
 "Ekipten çıkar":["Remove from team"],
 "1:1 sayfası":["1:1 sheet"],
 "İsim":["Name"],
