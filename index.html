@@ -1906,6 +1906,20 @@ function applyDataFixes(){
     }
     S.fixes.jacksonSaucier = true;
   }
+  if(!S.fixes.saucierSplit && can("rules","edit") && S.fixes.jacksonSaucier){
+    // Saucier: Pazartesi Jackson, Cuma Kingsley (ikisi de müsaitse)
+    S.directives = S.directives || [];
+    const j = S.directives.find(d => d.type === "lock" && d.staff === "jackson" && d.shift === "MD");
+    if(j){ j.days = ["mon"]; j.ifAvail = true; j.active = true;
+      j.text = "Jackson müsaitse Pazartesi Saucier / Prep (09:00–17:00) şiftinde"; }
+    const kv = S.directives.some(d => d.type === "lock" && d.staff === "kingsley" && d.shift === "MD");
+    if(byId("kingsley") && !kv){
+      S.directives.push({id:"d_kingsley_saucier", type:"lock", active:true, staff:"kingsley",
+        days:["fri"], shift:"MD", ifAvail:true,
+        text:"Kingsley müsaitse Cuma Saucier / Prep (09:00–17:00) şiftinde"});
+    }
+    S.fixes.saucierSplit = true;
+  }
   if(!S.fixes.arinaNoClose){
     const ar = byId("arina");
     if(ar){ ar.noClose = true; ar.maxCloses = 0; }
@@ -1927,7 +1941,7 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
-const BUILD = "15 Ara c";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
+const BUILD = "15 Ara d";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
