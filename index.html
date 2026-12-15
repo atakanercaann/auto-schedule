@@ -269,6 +269,10 @@
     padding-bottom:calc(10px + env(safe-area-inset-bottom))}
   .chatForm textarea{flex:1;resize:none;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--edge);border-radius:10px;min-height:44px}
   .chatEmpty{padding:24px 16px;color:var(--ink-2);font-size:14px}
+  .probeBreak{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:var(--ink-2);cursor:pointer;user-select:none}
+  .probeBreak input{width:16px;height:16px;accent-color:var(--accent);margin:0}
+  .probeBreakInfo{margin-top:4px;font-size:12.5px;line-height:1.45;color:var(--ink)}
+  .probeBreakInfo b{color:#1F6B41}
   .slot .chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .chip{font-size:11px;font-weight:520;padding:2px 8px;border-radius:99px;color:#fff}
   .chip.cold{background:var(--cold)} .chip.hot{background:var(--hot)}
@@ -801,6 +805,8 @@
       <div class="big"><span id="probePct">—</span> <span style="font-size:14px;opacity:.6" id="probeMoney"></span></div>
       <div class="bar"><div class="fill" id="probeFill"></div><div class="mark" id="probeMark"></div></div>
       <div class="legend"><span>0%</span><span id="probeTarget">hedef 10%</span><span>20%</span></div>
+      <label class="probeBreak"><input type="checkbox" id="probeBreakChk"> 30 dk ücretsiz mola</label>
+      <div class="probeBreakInfo" id="probeBreakInfo" hidden></div>
     </div>
   </header>
 
@@ -1975,7 +1981,7 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
-const BUILD = "15 Ara i";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
+const BUILD = "15 Ara j";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
@@ -3411,6 +3417,34 @@ function totals(){
   return {perStaff, perDay, labour, sales, pct, salaryCost};
 }
 
+// Ücretsiz mola: 5 saati geçen her ücretli şiftten 30 dk düşülürse labour ne olur
+const MOLA_DK = 30;
+function breakSaving(){
+  let saat = 0, para = 0, sift = 0;
+  DAYS.forEach(d=>{
+    const day = S.schedule[d.k] || {};
+    Object.keys(day).forEach(sid=>{
+      const p = byId(day[sid]), sh = shift(sid);
+      if(!p || !sh || !p.paid || dur(sh) <= 5) return;
+      const h = MOLA_DK / 60;
+      saat += h; sift++;
+      para += h * (Number(p.wage)||0) * (1 + (Number(S.burdenPct)||0)/100);
+    });
+  });
+  return {saat, para, sift};
+}
+function renderBreak(t){
+  const chk = document.getElementById("probeBreakChk"), box = document.getElementById("probeBreakInfo");
+  if(!chk || !box) return;
+  let acik = false; try{ acik = localStorage.getItem("as:breakView") === "1"; }catch(e){}
+  chk.checked = acik; box.hidden = !acik;
+  if(!acik) return;
+  if(!t.sales){ box.textContent = "Satış tahminlerini girince hesaplanır."; return; }
+  const b = breakSaving(), yeni = t.labour - b.para;
+  box.innerHTML = `Molayla <b>%${(yeni / t.sales * 100).toFixed(1)}</b> · ${money(Math.round(yeni))}<br>` +
+    `Haftada <b>${money(Math.round(b.para))}</b> tasarruf (${b.sift} şift × 30 dk) · ayda ~${money(Math.round(b.para * 4.33))}`;
+}
+
 function checks(){
   const out = [];
   const t = totals();
@@ -4072,6 +4106,7 @@ function renderTotals(){
   document.getElementById("probeFill").style.width = Math.min(100, pct/20*100) + "%";
   document.getElementById("probeMark").style.left = Math.min(100, target/20*100) + "%";
   const probe = document.getElementById("probe");
+  renderBreak(t);
   probe.classList.toggle("over", pct > target + 0.6);
   probe.classList.toggle("near", pct <= target + 0.6 && pct > target - 0.6);
   document.getElementById("probeState").textContent = !t.sales ? "—" : (pct > target+0.6 ? "hedef üstü" : pct > target-0.6 ? "sınırda" : "hedef altı");
@@ -5291,6 +5326,10 @@ document.getElementById("btnAddStaff").addEventListener("click", ()=>{
     earliest:"06:00", fixedStart:"06:00"});
   ensureAvail(); renderTeam(); renderAll(); save();
 });
+document.getElementById("probeBreakChk").addEventListener("change", e=>{
+  try{ localStorage.setItem("as:breakView", e.target.checked ? "1" : "0"); }catch(err){}
+  renderBreak(totals());
+});
 document.getElementById("btnAddDish").addEventListener("click", ()=>{
   const id = "p" + Date.now();
   S.staff.push({id, name:"Yeni bulaşıkçı", role:"Dishwasher", type:"dish", wage:17.50, paid:true, early:false,
@@ -6218,6 +6257,7 @@ const I18N_EXACT = {
 "Kişi ekle":["Add person"],
 "Line cook ekle":["Add line cook"],
 "Bulaşıkçı ekle":["Add dishwasher"],
+"30 dk ücretsiz mola":["30-min unpaid break"],
 "Ekipten çıkar":["Remove from team"],
 "1:1 sayfası":["1:1 sheet"],
 "İsim":["Name"],
