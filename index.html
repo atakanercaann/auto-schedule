@@ -1925,6 +1925,19 @@ function applyDataFixes(){
     if(r){ r.flattop = true; r.coverTrainee = true; r.needsMentor = false; }
     S.fixes.ramtinKapanis = true;
   }
+  if(!S.fixes.parisHaftaSonu && can("team","edit")){
+    // Bir süre: Paris hafta sonu çalışmıyor; hafta sonu Gokay ve Edward
+    const pa = byId("paris"); if(pa) pa.weekends = false;
+    ["gokay","edward"].forEach(id=>{ const x = byId(id); if(x) x.weekends = true; });
+    // ikisi de hafta sonu çalışsın: Cumartesi Edward, Pazar Gokay
+    S.directives = S.directives || [];
+    [["edward","sat","Edward Cumartesi çalışsın (Paris hafta sonu yokken)"],
+     ["gokay","sun","Gokay Pazar çalışsın (Paris hafta sonu yokken)"]].forEach(([id, dk, text])=>{
+      if(!byId(id) || S.directives.some(d => d.type === "workDays" && d.staff === id && (d.days||[]).includes(dk))) return;
+      S.directives.push({id:"d_hs_" + id, type:"workDays", active:true, staff:id, days:[dk], text});
+    });
+    S.fixes.parisHaftaSonu = true;
+  }
   if(!S.fixes.haftaSonuAcilis && can("rules","edit")){
     // Cumartesi–Pazar açılış: Arina (cold) + Kingsley (hot), müsaitlerse
     S.directives = S.directives || [];
@@ -1961,7 +1974,7 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
-const BUILD = "15 Ara g";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
+const BUILD = "15 Ara h";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
