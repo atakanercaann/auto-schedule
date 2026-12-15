@@ -1920,6 +1920,11 @@ function applyDataFixes(){
     }
     S.fixes.saucierSplit = true;
   }
+  if(!S.fixes.ramtinKapanis && can("team","edit")){
+    const r = byId("ramtin");
+    if(r){ r.flattop = true; r.coverTrainee = true; r.needsMentor = false; }
+    S.fixes.ramtinKapanis = true;
+  }
   if(!S.fixes.haftaSonuAcilis && can("rules","edit")){
     // Cumartesi–Pazar açılış: Arina (cold) + Kingsley (hot), müsaitlerse
     S.directives = S.directives || [];
@@ -1956,7 +1961,7 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
-const BUILD = "15 Ara f";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
+const BUILD = "15 Ara g";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
@@ -2619,7 +2624,8 @@ function pairStats(sched){
     for(let i=0;i<ks.length;i++) for(let j=i+1;j<ks.length;j++){
       const a = byId(day[ks[i]]), b = byId(day[ks[j]]);
       if(!a || !b || !shiftsTogether(shift(ks[i]), shift(ks[j]), d.k, a.id, b.id)) continue;
-      if(isAcemi(a) && isAcemi(b)) ikiAcemi++;
+      const kapTecrube = shift(ks[i]).kind === "close" && shift(ks[j]).kind === "close" && (a.coverTrainee || b.coverTrainee);
+      if(isAcemi(a) && isAcemi(b) && !kapTecrube) ikiAcemi++;
       else if(!isAcemi(a) && !isAcemi(b) && bostaAcemi && !isPeakDay(d.k)) ikiDeneyimli++;
     }
   });
@@ -3106,6 +3112,7 @@ function acemiPartner(p, dk, sh, sched){
     const oid = day[k]; if(!oid || oid === p.id || k === sh.id) continue;
     const s2 = shift(k), o = byId(oid);
     if(!s2 || (s2.role||"cook") !== "cook" || !isAcemi(o)) continue;
+    if(sh.kind === "close" && s2.kind === "close" && (p.coverTrainee || o.coverTrainee)) continue;   // kapanışta tecrübeli
     if(shiftsTogether(sh, s2, dk, p.id, oid)) return o.name;
   }
   return null;
