@@ -1981,7 +1981,11 @@ function applyDataFixes(){
 }
 // Arşive yazarken o anki adların kopyası: kişi sonradan ekipten çıksa da adı görünür
 function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); return o; }
-const BUILD = "15 Ara j";   // her yayında güncellenir: eski sürüm mü açık, buradan anlaşılır
+// Başlıkta görünen sürüm, iOS gibi: ANA.ÖZELLİK.DÜZELTME
+//  yeni özellik → ikinci rakam artar (2.5 → 2.6), küçük düzeltme → üçüncü rakam (2.5 → 2.5.1)
+//  (2 = bulut sürümü; kural motorunun iç numarası RULES_VERSION ayrı tutulur)
+const APP_VERSION = "2.5";
+const APP_DATE = "15 Aralık 2026";
 function activeDirectives(type){
   return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
 }
@@ -6512,9 +6516,15 @@ function i18nApply(){
   i18nNode(document.body);
   i18nBusy = false;
 }
+function renderVer(){
+  const vt = document.getElementById("verTag"); if(!vt) return;
+  vt.textContent = (S.lang === "en" ? "Version " : "Sürüm ") + APP_VERSION;
+  vt.title = `${APP_DATE} · kural motoru ${RULES_VERSION}`;
+}
 function setLang(l){
   LANG = (l === "en") ? "en" : "tr";
   S.lang = LANG;
+  renderVer();
   document.documentElement.lang = LANG;
   if(typeof renderGapBanner === "function") renderGapBanner();
   i18nApply();
@@ -7101,7 +7111,7 @@ async function boot(){
   if(S.lang && S.lang !== "tr") setLang(S.lang);
   renderTol();
   const vt = document.getElementById("verTag");
-  if(vt){ vt.textContent = "sürüm " + RULES_VERSION + " · " + BUILD; vt.title = "Yayın: " + BUILD; }
+  renderVer();
   const vi = document.getElementById("verInfo");
   if(vi) vi.textContent = `Kural sürümü ${RULES_VERSION}. Müsaitlik: TÜM GÜN → OFF → SABAH → AKŞAM. ` +
     `Sabah = 17:00'ye kadar biten şiftler.` + (migrated ? " Bu açılışta kurallar güncellendi." : "");
