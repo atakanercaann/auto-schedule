@@ -866,10 +866,13 @@
           <option value="onlyKind">Şu kişi sadece açılış / kapanış alsın</option>
           <option value="lock">Şu kişi belirli gün ve şifte sabitlensin</option>
           <option value="mixedClose">Kapanış çifti bir kadın bir erkek olsun</option>
+          <option value="moveShift">Bir şifti bu hafta başka güne taşı (tatil vb.)</option>
         </select></div>
         <div><label class="f">Kişi</label><select class="f" id="rStaff"></select></div>
         <div id="rNumWrap"><label class="f">Sayı</label><input type="number" id="rNum" min="0" max="48" value="2"></div>
         <div id="rShiftWrap"><label class="f">Şift</label><select class="f" id="rShift"></select></div>
+        <div id="rFromWrap"><label class="f">Hangi günden</label><select class="f" id="rFrom"></select></div>
+        <div id="rToWrap"><label class="f">Hangi güne</label><select class="f" id="rTo"></select></div>
         <div id="rKindWrap"><label class="f">Şift türü</label><select class="f" id="rKind">
           <option value="close">Kapanış</option><option value="open">Açılış</option>
         </select></div>
@@ -1984,10 +1987,45 @@ function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); 
 // Başlıkta görünen sürüm, iOS gibi: ANA.ÖZELLİK.DÜZELTME
 //  yeni özellik → ikinci rakam artar (2.5 → 2.6), küçük düzeltme → üçüncü rakam (2.5 → 2.5.1)
 //  (2 = bulut sürümü; kural motorunun iç numarası RULES_VERSION ayrı tutulur)
-const APP_VERSION = "2.5";
-const APP_DATE = "15 Aralık 2026";
+const APP_VERSION = "2.6";
+const APP_DATE = "20 Aralık 2026";
 function activeDirectives(type){
-  return (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
+  const l = (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
+  // Taşınan şiftin sabit kuralları da yeni güne kayar (ör. Kingsley Cuma Saucier → Perşembe)
+  if(type === "lock" && (S.moveLog||[]).length){
+    return l.map(dv => {
+      const days = dv.days || DAYS.map(x=>x.k);
+      const yeni = days.map(dk => { const m = S.moveLog.find(x => x.shift === dv.shift && x.from === dk); return m ? m.to : dk; });
+      return yeni.join() === days.join() ? dv : Object.assign({}, dv, {days: yeni});
+    });
+  }
+  return l;
+}
+// "Bir şifti bu hafta başka güne taşı": Günlük kadro'yu geçici değiştirir, kural kapanınca
+// (yeni hafta, kapatma, silme) aynen geri alır. Uygulananlar S.moveLog'da tutulur.
+function reconcileMoves(){
+  S.moveLog = S.moveLog || [];
+  const aktif = id => (S.directives||[]).some(d => d.id === id && d.type === "moveShift" && d.active !== false);
+  const sira = arr => S.shifts.map(x=>x.id).filter(id => arr.includes(id));
+  // kapanmış/silinmiş olanları geri al
+  S.moveLog = S.moveLog.filter(m => {
+    if(aktif(m.id)) return true;
+    if(m.toAdded) S.req[m.to] = (S.req[m.to]||[]).filter(x => x !== m.shift);
+    if(m.fromRemoved && !(S.req[m.from]||[]).includes(m.shift)) S.req[m.from] = sira((S.req[m.from]||[]).concat(m.shift));
+    if(S.schedule[m.to] && m.toAdded) delete S.schedule[m.to][m.shift];
+    return false;
+  });
+  // yeni açılanları uygula
+  (S.directives||[]).filter(d => d.type === "moveShift" && d.active !== false).forEach(d => {
+    if(S.moveLog.some(m => m.id === d.id) || !shift(d.shift)) return;
+    const m = {id:d.id, shift:d.shift, from:d.from, to:d.to,
+      fromRemoved: (S.req[d.from]||[]).includes(d.shift), toAdded: !(S.req[d.to]||[]).includes(d.shift)};
+    S.req[d.from] = (S.req[d.from]||[]).filter(x => x !== d.shift);
+    if(m.toAdded) S.req[d.to] = sira((S.req[d.to]||[]).concat(d.shift));
+    if(S.schedule[d.from]) delete S.schedule[d.from][d.shift];
+    if(S.schedule[d.to] && !(d.shift in S.schedule[d.to])) S.schedule[d.to][d.shift] = "";
+    S.moveLog.push(m);
+  });
 }
 
 // ---------- Overall puanı ----------
@@ -3011,6 +3049,7 @@ function gapReason(dk, sid){
 
 function generate(shuffleSeed){
   if(!canGenerate()){ toast("Program oluşturma yetkin yok — slotları elle değiştirebilirsin."); return; }
+  reconcileMoves();
   const base = shuffleSeed || 1;
   const combos = flexCombos();
   const tries = Math.max(4, Math.ceil(20 / combos.length));
@@ -4601,7 +4640,7 @@ function renderHome(){
 }
 
 // ---------- Kurallar ----------
-const RULE_LABEL = {fullHours:"Hedef saat", workDays:"Çalışma günü", noCloseDays:"Kapanış yasağı",
+const RULE_LABEL = {moveShift:"Şift taşıma", fullHours:"Hedef saat", workDays:"Çalışma günü", noCloseDays:"Kapanış yasağı",
   closeTarget:"Kapanış hedefi", closeCap:"Kapanış tavanı", onlyKind:"Sadece şu tür şift",
   lock:"Sabit şift", mixedClose:"Karışık kapanış", closePriority:"Kapanış önceliği", backup:"Yedek", support:"Destek rolü", dayBalance:"Gün dengesi", noClopen:"Kapanış → sabah yok",
   flexOff:"Esnek izin", avoid:"Birlikte çalışmasın"};
@@ -4799,11 +4838,16 @@ function ruleFormFields(){
   const t = document.getElementById("rType").value;
   const show = (id, on) => { const e = document.getElementById(id); if(e) e.style.display = on ? "" : "none"; };
   show("rNumWrap", ["fullHours","closeTarget","closeCap"].includes(t));
-  show("rShiftWrap", t === "lock");
+  show("rShiftWrap", t === "lock" || t === "moveShift");
+  show("rFromWrap", t === "moveShift"); show("rToWrap", t === "moveShift");
+  ["rFrom","rTo"].forEach((id, i)=>{ const e = document.getElementById(id);
+    if(e && !e.options.length){ e.innerHTML = DAYS.map(d=>`<option value="${d.k}">${dayName(d.k)}</option>`).join("");
+      e.value = i ? "thu" : "fri"; } });
+  if(t === "moveShift"){ const w = document.getElementById("rWeekly"); if(w){ w.checked = true; } }
   show("rKindWrap", t === "onlyKind");
   show("rDaysWrap", ["workDays","noCloseDays","lock"].includes(t));
   const sw = document.getElementById("rStaff");
-  if(sw) sw.parentElement.style.display = t === "mixedClose" ? "none" : "";
+  if(sw) sw.parentElement.style.display = (t === "mixedClose" || t === "moveShift") ? "none" : "";
   const n = document.getElementById("rNum");
   if(n && t === "fullHours" && Number(n.value) < 8) n.value = 40;
 }
@@ -4935,6 +4979,13 @@ document.getElementById("rAdd").addEventListener("click", ()=>{
   else if(type === "closeCap"){ d.staff=[staff]; d.count=num; d.text=`${nm(staff)} en fazla ${num} kapanış alsın`; }
   else if(type === "workDays"){ d.staff=staff; d.days=days; d.text=`${nm(staff)} ${days.map(dayName).join(", ")} çalışsın`; }
   else if(type === "noCloseDays"){ d.staff=staff; d.days=days; d.text=`${nm(staff)} ${days.map(dayName).join(", ")} kapanış yapmasın`; }
+  else if(type === "moveShift"){
+    const from = document.getElementById("rFrom").value, to = document.getElementById("rTo").value;
+    if(from === to){ toast("İki farklı gün seç."); return; }
+    if(!(S.req[from]||[]).includes(shiftId)){ toast(`${dayName(from)} günü ${shift(shiftId).label} şifti yok.`); return; }
+    d.shift = shiftId; d.from = from; d.to = to; d.weekly = true;
+    d.text = `Bu hafta ${shift(shiftId).label} ${dayName(from)} yerine ${dayName(to)}`;
+  }
   else if(type === "lock"){ d.staff=staff; d.days=days; d.shift=shiftId;
     d.text=`${days.map(dayName).join(", ")} ${shift(shiftId).label} sabit ${nm(staff)}`; }
   else if(type === "onlyKind"){ d.staff=staff; d.kind=kind;
@@ -6948,7 +6999,7 @@ function oneOnOneCSS(scope){
   ${k}.oo h3.sec + .fn{margin-top:-4px}`;
 }
 
-async function save(){ await store.set(KEY, S); cloud.schedule(); }
+async function save(){ reconcileMoves(); await store.set(KEY, S); cloud.schedule(); }
 async function boot(){
   let saved = await store.get(KEY);
   if(await cloud.init()){
