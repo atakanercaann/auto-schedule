@@ -867,6 +867,7 @@
           <option value="lock">Şu kişi belirli gün ve şifte sabitlensin</option>
           <option value="mixedClose">Kapanış çifti bir kadın bir erkek olsun</option>
           <option value="moveShift">Bir şifti bu hafta başka güne taşı (tatil vb.)</option>
+          <option value="holidayPay">Bu hafta tatil ücreti (ör. ×1.5)</option>
         </select></div>
         <div><label class="f">Kişi</label><select class="f" id="rStaff"></select></div>
         <div id="rNumWrap"><label class="f">Sayı</label><input type="number" id="rNum" min="0" max="48" value="2"></div>
@@ -1987,8 +1988,8 @@ function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); 
 // Başlıkta görünen sürüm, iOS gibi: ANA.ÖZELLİK.DÜZELTME
 //  yeni özellik → ikinci rakam artar (2.5 → 2.6), küçük düzeltme → üçüncü rakam (2.5 → 2.5.1)
 //  (2 = bulut sürümü; kural motorunun iç numarası RULES_VERSION ayrı tutulur)
-const APP_VERSION = "2.6";
-const APP_DATE = "20 Aralık 2026";
+const APP_VERSION = "2.7";
+const APP_DATE = "24 Aralık 2026";
 function activeDirectives(type){
   const l = (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
   // Taşınan şiftin sabit kuralları da yeni güne kayar (ör. Kingsley Cuma Saucier → Perşembe)
@@ -2000,6 +2001,11 @@ function activeDirectives(type){
     });
   }
   return l;
+}
+// Tatil ücreti: o gün ücretler bu çarpanla hesaplanır (ör. ×1.5). Bu haftalık kural.
+function payRate(dk){
+  return (S.directives||[]).filter(d => d.type === "holidayPay" && d.active !== false && (d.days||[]).includes(dk))
+    .reduce((a, d) => Math.max(a, Number(d.rate) || 1), 1);
 }
 // "Bir şifti bu hafta başka güne taşı": Günlük kadro'yu geçici değiştirir, kural kapanınca
 // (yeni hafta, kapatma, silme) aynen geri alır. Uygulananlar S.moveLog'da tutulur.
@@ -3444,7 +3450,7 @@ function totals(){
       const pid = day[sid]; if(!pid) return;
       const p = byId(pid); if(!p) return;
       const sh = shift(sid); const h = dur(sh);
-      const cost = p.paid ? h * (Number(p.wage)||0) * (1 + (Number(S.burdenPct)||0)/100) : 0;
+      const cost = p.paid ? h * (Number(p.wage)||0) * payRate(d.k) * (1 + (Number(S.burdenPct)||0)/100) : 0;
       perStaff[pid].h += h; perStaff[pid].cost += cost; perStaff[pid].days += 1;
       if(sh.kind === "close") perStaff[pid].closes += 1;
       perDay[d.k].h += h; perDay[d.k].cost += cost;
@@ -3471,7 +3477,7 @@ function breakSaving(){
       if(!p || !sh || !p.paid || dur(sh) <= 5) return;
       const h = MOLA_DK / 60;
       saat += h; sift++;
-      para += h * (Number(p.wage)||0) * (1 + (Number(S.burdenPct)||0)/100);
+      para += h * (Number(p.wage)||0) * payRate(d.k) * (1 + (Number(S.burdenPct)||0)/100);
     });
   });
   return {saat, para, sift};
@@ -4179,7 +4185,7 @@ function renderTotals(){
     const sale = effSale(x.k);
     const pc = sale ? (r.cost/sale*100) : 0;
     const over = pc > Number(S.targetPct);
-    d += `<tr><td>${x.name}${hasAc ? ' <small style="color:var(--ok)">gerçek</small>' : ''}</td>
+    d += `<tr><td>${x.name}${payRate(x.k) > 1 ? ` <small style="color:var(--amber);font-weight:600">tatil ×${payRate(x.k)}</small>` : ''}${hasAc ? ' <small style="color:var(--ok)">gerçek</small>' : ''}</td>
       <td class="num">${r.h}</td>
       <td class="num">${money(Math.round(r.cost))}</td>
       <td class="num"><input type="number" step="100" data-fc="${x.k}" value="${fc||""}" style="width:92px;text-align:right"></td>
@@ -4640,7 +4646,7 @@ function renderHome(){
 }
 
 // ---------- Kurallar ----------
-const RULE_LABEL = {moveShift:"Şift taşıma", fullHours:"Hedef saat", workDays:"Çalışma günü", noCloseDays:"Kapanış yasağı",
+const RULE_LABEL = {holidayPay:"Tatil ücreti", moveShift:"Şift taşıma", fullHours:"Hedef saat", workDays:"Çalışma günü", noCloseDays:"Kapanış yasağı",
   closeTarget:"Kapanış hedefi", closeCap:"Kapanış tavanı", onlyKind:"Sadece şu tür şift",
   lock:"Sabit şift", mixedClose:"Karışık kapanış", closePriority:"Kapanış önceliği", backup:"Yedek", support:"Destek rolü", dayBalance:"Gün dengesi", noClopen:"Kapanış → sabah yok",
   flexOff:"Esnek izin", avoid:"Birlikte çalışmasın"};
@@ -4837,7 +4843,11 @@ function renderRules(){
 function ruleFormFields(){
   const t = document.getElementById("rType").value;
   const show = (id, on) => { const e = document.getElementById(id); if(e) e.style.display = on ? "" : "none"; };
-  show("rNumWrap", ["fullHours","closeTarget","closeCap"].includes(t));
+  show("rNumWrap", ["fullHours","closeTarget","closeCap","holidayPay"].includes(t));
+  const nl = document.querySelector("#rNumWrap label");
+  if(nl) nl.textContent = t === "holidayPay" ? "Ücret çarpanı" : "Sayı";
+  const nn = document.getElementById("rNum");
+  if(nn){ nn.step = t === "holidayPay" ? "0.1" : "1"; if(t === "holidayPay" && (Number(nn.value) < 1 || Number(nn.value) > 3)) nn.value = 1.5; }
   show("rShiftWrap", t === "lock" || t === "moveShift");
   show("rFromWrap", t === "moveShift"); show("rToWrap", t === "moveShift");
   ["rFrom","rTo"].forEach((id, i)=>{ const e = document.getElementById(id);
@@ -4845,9 +4855,10 @@ function ruleFormFields(){
       e.value = i ? "thu" : "fri"; } });
   if(t === "moveShift"){ const w = document.getElementById("rWeekly"); if(w){ w.checked = true; } }
   show("rKindWrap", t === "onlyKind");
-  show("rDaysWrap", ["workDays","noCloseDays","lock"].includes(t));
+  show("rDaysWrap", ["workDays","noCloseDays","lock","holidayPay"].includes(t));
   const sw = document.getElementById("rStaff");
-  if(sw) sw.parentElement.style.display = (t === "mixedClose" || t === "moveShift") ? "none" : "";
+  if(sw) sw.parentElement.style.display = (t === "mixedClose" || t === "moveShift" || t === "holidayPay") ? "none" : "";
+  if(t === "holidayPay"){ const w = document.getElementById("rWeekly"); if(w) w.checked = true; }
   const n = document.getElementById("rNum");
   if(n && t === "fullHours" && Number(n.value) < 8) n.value = 40;
 }
@@ -4969,7 +4980,7 @@ document.getElementById("rAdd").addEventListener("click", ()=>{
   const kind = document.getElementById("rKind").value;
   const nm = id => (byId(id)||{}).name || id;
 
-  if(["workDays","noCloseDays","lock"].includes(type) && !days.length){
+  if(["workDays","noCloseDays","lock","holidayPay"].includes(type) && !days.length){
     toast("Önce gün seç."); return;
   }
   const d = {id:"r"+Date.now(), type, active:true};
@@ -4979,6 +4990,12 @@ document.getElementById("rAdd").addEventListener("click", ()=>{
   else if(type === "closeCap"){ d.staff=[staff]; d.count=num; d.text=`${nm(staff)} en fazla ${num} kapanış alsın`; }
   else if(type === "workDays"){ d.staff=staff; d.days=days; d.text=`${nm(staff)} ${days.map(dayName).join(", ")} çalışsın`; }
   else if(type === "noCloseDays"){ d.staff=staff; d.days=days; d.text=`${nm(staff)} ${days.map(dayName).join(", ")} kapanış yapmasın`; }
+  else if(type === "holidayPay"){
+    const r = Math.round((Number(document.getElementById("rNum").value) || 1.5) * 100) / 100;
+    if(r <= 1 || r > 3){ toast("Çarpan 1 ile 3 arasında olmalı (ör. 1.5)."); return; }
+    d.days = days; d.rate = r; d.weekly = true;
+    d.text = `Bu hafta ${days.map(dayName).join(", ")} tatil ücreti ×${r}`;
+  }
   else if(type === "moveShift"){
     const from = document.getElementById("rFrom").value, to = document.getElementById("rTo").value;
     if(from === to){ toast("İki farklı gün seç."); return; }
@@ -4994,6 +5011,10 @@ document.getElementById("rAdd").addEventListener("click", ()=>{
 
   S.directives = S.directives || [];
   S.directives.push(d);
+  if(type === "holidayPay"){   // sadece maliyet değişir; program olduğu gibi kalır
+    renderRules(); renderAll(); save();
+    toast("Tatil ücreti eklendi — labour güncellendi, program değişmedi."); return;
+  }
   pushUndo(); generate(Math.floor(Math.random()*1e6));
   renderRules(); renderAll(); save();
   toast("Kural eklendi ve program yeniden üretildi.");
