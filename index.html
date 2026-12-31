@@ -1663,7 +1663,8 @@ const SKILLS = [
   {k:"clean", label:"Temizlik",              soft:true},
   {k:"task",  label:"Task bitirme kalitesi", soft:true},
   {k:"care",  label:"Önem verme",            soft:true},
-  {k:"drive", label:"İştah",                 soft:true}
+  {k:"drive", label:"İştah",                 soft:true},
+  {k:"speed", label:"Hız (task bitirme)",    soft:true}
 ];
 const STATION_SKILLS = SKILLS.filter(x=>!x.soft && x.k !== "dish");
 const SOFT_SKILLS    = SKILLS.filter(x=>x.soft);
@@ -1988,8 +1989,8 @@ function staffNames(){ const o = {}; S.staff.forEach(p=>{ o[p.id] = p.name; }); 
 // Başlıkta görünen sürüm, iOS gibi: ANA.ÖZELLİK.DÜZELTME
 //  yeni özellik → ikinci rakam artar (2.5 → 2.6), küçük düzeltme → üçüncü rakam (2.5 → 2.5.1)
 //  (2 = bulut sürümü; kural motorunun iç numarası RULES_VERSION ayrı tutulur)
-const APP_VERSION = "2.7";
-const APP_DATE = "24 Aralık 2026";
+const APP_VERSION = "2.8";
+const APP_DATE = "30 Aralık 2026";
 function activeDirectives(type){
   const l = (S.directives||[]).filter(x => x.active !== false && (!type || x.type === type));
   // Taşınan şiftin sabit kuralları da yeni güne kayar (ör. Kingsley Cuma Saucier → Perşembe)
@@ -2037,7 +2038,7 @@ function reconcileMoves(){
 // ---------- Overall puanı ----------
 // Beceriler 1-5. Ağırlıklı ortalama: kapanış ve line ağır basar.
 // Ayarlar'dan değiştirilebilir (S.skillWeights).
-const SKILL_W_DEF = {cold:2, hot:2, fin:1, sand:1, sau:1, close:2, clean:1, task:1, care:1, drive:1};
+const SKILL_W_DEF = {cold:2, hot:2, fin:1, sand:1, sau:1, close:2, clean:1, task:1, care:1, drive:1, speed:1};
 function skillWeights(){ return Object.assign({}, SKILL_W_DEF, S.skillWeights || {}); }
 // Çalışma tarzının overall içindeki payı (yüzde). Ayarlar'dan değişir.
 function softShare(){ const v = Number(S.softShare); return isFinite(v) && S.softShare !== undefined ? Math.max(0, Math.min(100, v)) : 40; }
@@ -6374,6 +6375,7 @@ const I18N_EXACT = {
 "Task bitirme kalitesi":["Task completion quality"],
 "Önem verme":["Care & attention"],
 "İştah":["Drive & eagerness"],
+"Hız (task bitirme)":["Speed (task completion)"],
 "Çalışma tarzı":["Work habits"],
 "Çalışma tarzı payı (%)":["Work-habits share (%)"],
 "Çıkış yap":["Log out"],
